@@ -26,7 +26,6 @@ export const pendingInvite = {
 export function friendlyError(e: { message?: string } | null | undefined): string {
   const m = e?.message ?? "Something went wrong.";
   if (/invite code not found/i.test(m)) return "That invite code doesn't match any league. Check the link and try again.";
-  if (/rate limit/i.test(m)) return "Too many sign-in emails were sent recently. Try Google sign-in, or wait a while.";
   return m;
 }
 

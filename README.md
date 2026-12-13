@@ -63,6 +63,10 @@ npm run gen:presets -- supabase/migrations/<timestamp>_presets_update.sql
 
 Supabase grants every new table in `public` to `anon` and `authenticated` by default. Every migration that adds a table must enable row-level security on it and set its grants explicitly, as `20261213000000_init.sql` does.
 
+## Sign-in
+
+Google sign-in only. Supabase's built-in email service sends 2 emails an hour, and only to members of the Supabase project's team, so emailed sign-in links would need a separate email provider (custom SMTP). Taylor chose Google only for now (December 2026).
+
 ## Deployment
 
 Not yet set up (build steps 3-7). Taylor creates and owns the Supabase project, the hosting and any domain.
