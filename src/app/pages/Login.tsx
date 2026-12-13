@@ -11,7 +11,9 @@ export default function Login() {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: appUrl() },
+      // Come back to the invite itself, so it survives even if the browser loses its storage
+      // during sign-in (some apps' built-in browsers do).
+      options: { redirectTo: inviting ? appUrl(`join/${encodeURIComponent(inviting)}`) : appUrl() },
     });
     if (error) setError(friendlyError(error));
   }
