@@ -1,0 +1,70 @@
+import type { Session } from "@supabase/supabase-js";
+import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import CreateLeague from "./pages/CreateLeague";
+import Home from "./pages/Home";
+import Join from "./pages/Join";
+import League from "./pages/League";
+import Login from "./pages/Login";
+import { SessionContext, supabase } from "./supabase";
+import "./styles.css";
+
+function RequireSession({ children }: { children: React.ReactNode }) {
+  const session = useSessionState();
+  const location = useLocation();
+  if (session === undefined) return <p className="muted center">Loading…</p>;
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
+}
+
+let current: Session | null | undefined;
+const listeners = new Set<(s: Session | null) => void>();
+supabase.auth.getSession().then(({ data }) => {
+  current = data.session;
+  listeners.forEach((l) => l(current!));
+});
+supabase.auth.onAuthStateChange((_event, session) => {
+  current = session;
+  listeners.forEach((l) => l(session));
+});
+
+/** undefined while loading, null when signed out. */
+function useSessionState() {
+  const [session, setSession] = useState<Session | null | undefined>(current);
+  useEffect(() => {
+    listeners.add(setSession);
+    if (current !== undefined) setSession(current);
+    return () => void listeners.delete(setSession);
+  }, []);
+  return session;
+}
+
+function LoginRoute() {
+  const session = useSessionState();
+  if (session === undefined) return <p className="muted center">Loading…</p>;
+  if (session) return <Navigate to="/" replace />;
+  return <Login />;
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginRoute />} />
+        <Route path="/join/:code" element={<Join />} />
+        <Route path="/" element={<RequireSession><Home /></RequireSession>} />
+        <Route path="/new" element={<RequireSession><CreateLeague /></RequireSession>} />
+        <Route path="/league/:id" element={<RequireSession><League /></RequireSession>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <footer className="credit">Stats: <a href="https://github.com/nflverse" target="_blank" rel="noreferrer">nflverse</a> (CC BY 4.0)</footer>
+    </BrowserRouter>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
