@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { referenceSql } from "../../src/data/reference";
 import { scoreLine } from "../../src/scoring/engine";
 import { parseCsv, statLineFromNflverse } from "../../src/scoring/nflverse";
 import { presetSql } from "../../src/scoring/presetSql";
@@ -383,6 +384,118 @@ d("database", () => {
     });
   });
 
+  describe("pick screen", () => {
+    const SEASON = 2094;
+    let contest: string, code: string;
+    const save = (uid: string, entry: string | null, name: string | null, picks: unknown[] | null) =>
+      asUser(uid, async (q) => (await q("select save_entry($1, $2, $3, $4) as id", [contest, entry, name, picks && JSON.stringify(picks)])).rows[0].id as string);
+    const screen = (uid: string) => asUser(uid, async (q) => (await q("select pick_screen($1) as s", [contest])).rows[0].s);
+
+    beforeAll(async () => {
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      ({ contest, code } = await createLeague(alice, SEASON, { maxEntries: 2 }));
+      await join(bob, code);
+      await db("insert into player_season_stats (season, player_id, preset_id, games, points) values ($1, 'BUF_QB2', 'fanduel', 17, 300), ($1, 'BUF_QB1', 'fanduel', 17, 250), ($1, 'BUF_QB2', 'draftkings', 17, 1)", [SEASON]);
+    });
+
+    it("returns the contest, lock, slots, pool (field teams only, best first) and only your entries", async () => {
+      const aliceEntry = await save(alice, null, "Alice A", [{ slot: "QB", slot_index: 0, player_id: "DEN_QB1" }]);
+      const s = await screen(bob);
+      expect(s.contest).toMatchObject({ id: contest, season: SEASON, scoring_preset_id: "fanduel", max_entries_per_user: 2, league_name: "Test league" });
+      expect(s.locked).toBe(false);
+      expect(new Date(s.lock_at).getTime()).toBeGreaterThan(Date.now());
+      expect(s.slots.map((x: { slot: string }) => x.slot)).toEqual(["QB", "RB", "WR", "TE", "FLEX", "DST"]);
+      expect(s.slots.find((x: { slot: string }) => x.slot === "FLEX").eligible).toEqual(["RB", "WR", "TE"]);
+      expect(s.teams.map((t: { abbr: string }) => t.abbr)).toEqual(["BUF", "DEN", "LA", "NE", "SEA"]);
+      expect(s.games).toHaveLength(2);
+      const teams = new Set(s.pool.map((p: { team: string }) => p.team));
+      expect(teams.has("KC")).toBe(false);
+      expect(s.pool).toHaveLength(5 * (4 * 3 + 1));
+      expect(s.pool.slice(0, 2).map((p: { id: string; pts: number }) => [p.id, Number(p.pts)])).toEqual([["BUF_QB2", 300], ["BUF_QB1", 250]]);
+      expect(s.entries).toEqual([]); // Alice's entry is hidden from Bob
+      const a = await screen(alice);
+      expect(a.entries).toHaveLength(1);
+      expect(a.entries[0]).toMatchObject({ id: aliceEntry, name: "Alice A", picks: [{ slot: "QB", slot_index: 0, player_id: "DEN_QB1" }] });
+      expect(a.my_name).toBe("Alice");
+    });
+
+    it("is refused to non-members", async () => {
+      await expect(screen(carol)).rejects.toThrow(/contest not found/);
+    });
+
+    it("save_entry creates, renames and replaces a whole roster at once", async () => {
+      const e = await save(bob, null, "  ", [{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }, { slot: "FLEX", slot_index: 0, player_id: "SEA_TE1" }]);
+      expect((await asUser(bob, (q) => q("select name from entries where id = $1", [e]))).rows[0].name).toBe("My entry");
+      // Swap: SEA_TE1 moves from FLEX to TE, and a new FLEX, in one save (no duplicate-key error midway).
+      await save(bob, e, "Bob's best", [
+        { slot: "QB", slot_index: 0, player_id: "BUF_QB1" }, { slot: "TE", slot_index: 0, player_id: "SEA_TE1" }, { slot: "FLEX", slot_index: 0, player_id: "LA_WR1" },
+      ]);
+      const rows = (await asUser(bob, (q) => q("select slot, player_id from picks where entry_id = $1 order by slot", [e]))).rows;
+      expect(rows).toEqual([{ slot: "FLEX", player_id: "LA_WR1" }, { slot: "QB", player_id: "BUF_QB1" }, { slot: "TE", player_id: "SEA_TE1" }]);
+      expect((await asUser(bob, (q) => q("select name from entries where id = $1", [e]))).rows[0].name).toBe("Bob's best");
+      // Null picks: rename only, roster untouched.
+      await save(bob, e, "Renamed", null);
+      expect((await asUser(bob, (q) => q("select count(*)::int n from picks where entry_id = $1", [e]))).rows[0].n).toBe(3);
+    });
+
+    it("save_entry refuses duplicates, ineligible players, players outside the pool, and leaves the roster as it was", async () => {
+      const e = (await asUser(bob, (q) => q("select id from entries where contest_id = $1 and user_id = auth.uid()", [contest]))).rows[0].id;
+      await expect(save(bob, e, null, [{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }, { slot: "QB", slot_index: 1, player_id: "BUF_QB1" }]))
+        .rejects.toThrow(/BUF QB1 is already on this entry/);
+      await expect(save(bob, e, null, [{ slot: "RB", slot_index: 0, player_id: "KC_RB1" }])).rejects.toThrow(/KC RB1 is not in this contest's player pool/);
+      await expect(save(bob, e, null, [{ slot: "TE", slot_index: 0, player_id: "BUF_QB1" }])).rejects.toThrow(/a QB cannot fill a TE slot/);
+      await expect(save(bob, e, null, [{ slot: "TE", slot_index: 1, player_id: "BUF_TE1" }])).rejects.toThrow(/does not exist/);
+      expect((await asUser(bob, (q) => q("select count(*)::int n from picks where entry_id = $1", [e]))).rows[0].n).toBe(3);
+    });
+
+    it("save_entry and delete_entry only touch your own entries; the entry limit applies", async () => {
+      const aliceEntry = (await asUser(alice, (q) => q("select id from entries where contest_id = $1 and user_id = auth.uid()", [contest]))).rows[0].id;
+      await expect(save(bob, aliceEntry, "mine now", [])).rejects.toThrow(/entry not found/);
+      await expect(asUser(bob, (q) => q("select delete_entry($1)", [aliceEntry]))).rejects.toThrow(/entry not found/);
+      const second = await save(bob, null, "Second", []);
+      await expect(save(bob, null, "Third", [])).rejects.toThrow(/entry limit reached \(2 per person\)/);
+      await asUser(bob, (q) => q("select delete_entry($1)", [second]));
+      expect((await asUser(bob, (q) => q("select count(*)::int n from entries where contest_id = $1", [contest]))).rows[0].n).toBe(1);
+    });
+
+    it("after the lock: save_entry and delete_entry are refused, rosters stay as they were", async () => {
+      const e = (await asUser(bob, (q) => q("select id from entries where contest_id = $1 and user_id = auth.uid()", [contest]))).rows[0].id;
+      await db("update games set kickoff = now() - interval '1 minute' where id = $1", [`${SEASON}_19_BUF_DEN`]);
+      await expect(save(bob, e, "late", [])).rejects.toThrow(/contest is locked/);
+      await expect(save(bob, null, "late", [])).rejects.toThrow(/contest is locked/);
+      await expect(asUser(bob, (q) => q("select delete_entry($1)", [e]))).rejects.toThrow(/locked/);
+      expect((await asUser(bob, (q) => q("select count(*)::int n from picks where entry_id = $1", [e]))).rows[0].n).toBe(3);
+      expect((await screen(bob)).locked).toBe(true);
+    });
+  });
+
+  describe("playoff field", () => {
+    const SEASON = 2095;
+    it("only the site admin (or a job) sets it; unlocked contests' pools follow it", async () => {
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      const { contest } = await createLeague(alice, SEASON);
+      const field = JSON.stringify([{ team: "BUF", conference: "AFC", seed: 1 }, { team: "KC", conference: "AFC", seed: 2 }]);
+      await expect(asUser(bob, (q) => q("select set_playoff_field($1, $2)", [SEASON, field]))).rejects.toThrow(/site admin only/);
+      await asUser(taylor, (q) => q("select set_playoff_field($1, $2)", [SEASON, field]));
+      expect((await db("select array_agg(team order by team) t from contest_teams where contest_id = $1", [contest])).rows[0].t).toEqual(["BUF", "KC"]);
+      await svc("select set_playoff_field($1, $2)", [SEASON, JSON.stringify([{ team: "DEN", conference: "AFC", seed: 1 }])]);
+      expect((await db("select array_agg(team) t from playoff_field where season = $1", [SEASON])).rows[0].t).toEqual(["DEN"]);
+      expect((await db("select array_agg(team) t from contest_teams where contest_id = $1", [contest])).rows[0].t).toEqual(["DEN"]);
+      // Once locked, a contest's pool no longer changes.
+      await db("update games set kickoff = now() - interval '1 minute' where id = $1", [`${SEASON}_19_BUF_DEN`]);
+      await svc("select set_playoff_field($1, $2)", [SEASON, JSON.stringify([{ team: "SEA", conference: "NFC", seed: 1 }])]);
+      expect((await db("select array_agg(team order by team) t from contest_teams where contest_id = $1", [contest])).rows[0].t).toEqual(["DEN", "SEA"]);
+    });
+  });
+
+  describe("player season stats", () => {
+    it("readable when signed in, not by anon", async () => {
+      await asUser(bob, (q) => q("select * from player_season_stats limit 1"));
+      await expect(asAnon((q) => q("select * from player_season_stats"))).rejects.toThrow(/permission denied/);
+      await expect(asUser(bob, (q) => q("insert into player_season_stats values (1, 'BUF_QB1', 'fanduel', 1, 1)"))).rejects.toThrow(/permission denied/);
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;
@@ -417,6 +530,45 @@ d("database", () => {
       expect(Number((await db("select count(*) from picks p join entries e on e.id = p.entry_id where e.contest_id = $1", [contest])).rows[0].count)).toBe(3500);
       console.log(`500-entry leaderboard: ${ms.toFixed(0)} ms`);
       expect(ms).toBeLessThan(3000);
+    });
+  });
+  describe("reference loader SQL (runs last: it takes unlisted players off their teams)", () => {
+    const SEASON = 2096;
+    const players = [
+      { id: "00-1", display_name: "Q One", position: "QB", team: "BUF", espn_id: "e1", status: "ACT" },
+      { id: "00-2", display_name: "R Two", position: "RB", team: "DEN", espn_id: null, status: "RES" },
+    ];
+    const games = [
+      { id: `${SEASON}_18_BUF_DEN`, season: SEASON, season_type: "REG", week: 18, game_type: "REG", kickoff_et: `${SEASON + 1}-01-10 13:00`,
+        home_team: "DEN", away_team: "BUF", home_score: 20, away_score: 17, espn_event_id: "x1" },
+      { id: `${SEASON}_19_BUF_DEN`, season: SEASON, season_type: "POST", week: 19, game_type: "WC", kickoff_et: `${SEASON + 1}-01-16 16:30`,
+        home_team: "DEN", away_team: "BUF", home_score: null, away_score: null, espn_event_id: null },
+    ] as const;
+
+    it("loads teams, players, games and season stats; is idempotent; attaches playoff games", async () => {
+      const { contest } = await createLeague(alice, SEASON);
+      const sql = referenceSql({ season: SEASON, players, games: [...games],
+        seasonStats: [{ season: SEASON, player_id: "00-1", preset_id: "fanduel", games: 17, points: 321.5 }] });
+      await svc(sql);
+      await svc(sql);
+      expect((await db("select count(*)::int n from teams")).rows[0].n).toBe(32);
+      expect((await db("select name, espn_id from teams where abbr = 'LA'")).rows[0]).toEqual({ name: "Los Angeles Rams", espn_id: "14" });
+      expect((await db("select team, status, espn_id from players where id = '00-2'")).rows[0]).toEqual({ team: "DEN", status: "RES", espn_id: null });
+      // Kickoffs are Eastern: 1 p.m. ET on 10 January is 18:00 UTC; 4:30 p.m. ET is 21:30 UTC.
+      const g = (await db("select id, kickoff, status from games where season = $1 order by week", [SEASON])).rows;
+      expect(g.map((r) => [r.kickoff.toISOString(), r.status])).toEqual([[`${SEASON + 1}-01-10T18:00:00.000Z`, "final"], [`${SEASON + 1}-01-16T21:30:00.000Z`, "scheduled"]]);
+      expect((await db("select array_agg(game_id) g from contest_games where contest_id = $1", [contest])).rows[0].g).toEqual([`${SEASON}_19_BUF_DEN`]);
+      expect(Number((await db("select points from player_season_stats where season = $1 and player_id = '00-1'", [SEASON])).rows[0].points)).toBe(321.5);
+      // A live status set by the ESPN job survives a reload without scores.
+      await db("update games set status = 'in_progress' where id = $1", [`${SEASON}_19_BUF_DEN`]);
+      await svc(sql);
+      expect((await db("select status from games where id = $1", [`${SEASON}_19_BUF_DEN`])).rows[0].status).toBe("in_progress");
+    });
+
+    it("takes players who left every roster off their team, but keeps team defenses", async () => {
+      await svc(referenceSql({ season: SEASON, players: [players[0]] }));
+      expect((await db("select team, status from players where id = '00-2'")).rows[0]).toEqual({ team: null, status: "CUT" });
+      expect((await db("select team from players where id = 'DST_BUF'")).rows[0].team).toBe("BUF");
     });
   });
 });

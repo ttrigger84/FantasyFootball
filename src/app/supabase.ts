@@ -28,7 +28,22 @@ export const pendingInvite = {
 /** Turn a database error into a sentence for people. */
 export function friendlyError(e: { message?: string } | null | undefined): string {
   const m = e?.message ?? "Something went wrong.";
-  if (/invite code not found/i.test(m)) return "That invite code doesn't match any league. Check the link and try again.";
+  const rules: [RegExp, (x: RegExpMatchArray) => string][] = [
+    [/invite code not found/i, () => "That invite code doesn't match any league. Check the link and try again."],
+    [/contest is locked/i, () => "Picks are locked: the first playoff game has kicked off. Your entry stays as it was last saved."],
+    [/entry limit reached \((\d+) per person\)/i, (x) => `You already have the most entries allowed here (${x[1]} per person).`],
+    [/^(.+) is already on this entry/i, (x) => `${x[1]} is already on this entry. Each player can be picked once per entry.`],
+    [/^(.+) is not in this contest's player pool/i, (x) => `${x[1]} isn't in this contest's player pool: that team isn't in the playoff field.`],
+    [/a (\w+) cannot fill a (\w+) slot/i, (x) => `A ${x[1]} can't go in a ${x[2]} slot.`],
+    [/slot .* does not exist/i, () => "That roster slot isn't part of this contest. Reload the page and try again."],
+    [/entry not found/i, () => "That entry doesn't exist any more. The commissioner may have removed it. Reload the page."],
+    [/contest not found/i, () => "This contest doesn't exist, or you're not in its league."],
+    [/failed to fetch|network|load failed/i, () => "Couldn't reach the server. Check your connection and try again."],
+  ];
+  for (const [re, say] of rules) {
+    const x = m.match(re);
+    if (x) return say(x);
+  }
   return m;
 }
 

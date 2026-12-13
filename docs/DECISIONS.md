@@ -12,3 +12,6 @@ Answers Taylor has given to open questions in `SPEC.md`, and choices made during
 | 2026-12-13 | Hosting: **GitHub Pages** at https://ttrigger84.github.io/FantasyFootball/ (repo stays public; Pages needs that on the free plan). |
 | 2026-12-13 | The old `espnff` code that was in this repo is kept on branch `legacy-espnff`. |
 | 2026-12-13 | Each contest has an explicit team list (`contest_teams`, from `playoff_field`), because teams on a Wild Card bye play no Wild Card game. |
+| 2026-12-13 | Player pool: QB/RB/WR/TE on a current roster per nflverse (practice squad and injured reserve included, flagged on the pick screen; cut and retired players left out). Fullbacks count as RB. |
+| 2026-12-13 | The pick list is sorted by each player's regular-season points under the contest's scoring preset. |
+| 2026-12-13 | Picks save automatically on every change (no Save button). An entry is created with the first pick, named after the person. |

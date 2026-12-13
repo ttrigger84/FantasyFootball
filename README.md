@@ -2,7 +2,7 @@
 
 A mobile-first website for an NFL playoff fantasy tournament. Each person picks one roster before the first playoff kickoff; it scores across every playoff game. Leagues are invite-only, and each league has a commissioner.
 
-Status: **build steps 1 (scoring engine) and 2 (database schema and row-level security) are done.** See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
+Status: **build steps 1-4 are done** (scoring engine; database and row-level security; sign-in and leagues; pick screen and lock). See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
 
 ## Layout
 
@@ -13,7 +13,9 @@ Status: **build steps 1 (scoring engine) and 2 (database schema and row-level se
 | `supabase/migrations/*_scoring_presets.sql` | **Generated** from `src/scoring/presets.ts`. Do not edit by hand. |
 | `supabase/tests/` | Database tests, plus `supabase-stub.sql`, a stand-in for Supabase auth used only by the tests. |
 | `fixtures/` | Last season's sheet (`last-season-fixture.json`), the matching nflverse rows, and the comparison report. |
-| `scripts/` | Fixture comparison, preset SQL generator, database test runner. |
+| `src/data/` | Reference data loader (pure part): the 32 teams, nflverse players/games/stats to rows, ESPN standings to playoff field. |
+| `src/app/pages/Picks.tsx` | The pick screen. |
+| `scripts/` | Fixture comparison, preset SQL generator, database test runner, reference data loader. |
 
 ## Local setup
 
@@ -43,6 +45,18 @@ To re-run the comparison with last season's sheet, download `stats_player_week_2
 npm run compare -- path/to/stats_player_week_2025.csv
 ```
 
+## Reference data (teams, players, games)
+
+`npm run load:reference` downloads nflverse's players, schedule and weekly stats files and upserts teams, players (QB/RB/WR/TE on a current roster, fullbacks as RB, plus one `DST_<team>` defense per team), the season's games, and each player's regular-season points under each preset (the pick list is sorted by them). It then attaches any new playoff games and field teams to that season's contests. Safe to re-run; step 6 will run it on a schedule.
+
+```bash
+npm run load:reference -- --season 2026
+```
+
+It writes to `DATABASE_URL` if set, otherwise to the Supabase project through the Management API using `SUPABASE_ACCESS_TOKEN` (a personal access token). In a Claude cloud session the token is added by the proxy; run with `NODE_USE_ENV_PROXY=1` there. `--dir <folder>` reads local copies of the CSV files; `--sql out.sql` only writes the SQL. `--playoff-field-from-espn` also sets the playoff field from ESPN's standings, and refuses to until every regular-season game is final (ESPN's seeds are projections before that).
+
+The playoff field can also be set by a site admin with `set_playoff_field(season, field)`. It replaces the field and updates the player pool of every contest that hasn't locked.
+
 ## How the pieces fit
 
 - **Leagues hold contests.** Entries, picks, the lock and the leaderboard belong to a contest. This season there is one format, `full_playoffs`. Its games are every postseason game of the season. Its player pool is the 14-team playoff field (the `playoff_field` table), which includes the two teams on a Wild Card bye. Rounds are derived from the contest's games, never hard-coded.
@@ -57,6 +71,7 @@ npm run gen:presets -- supabase/migrations/<timestamp>_presets_update.sql
 ```
 
   Then update the test in `supabase/tests/db.test.ts` that compares the committed file.
+- **Pick screen** (`/contest/<id>/picks`) loads everything with one call, `pick_screen(contest)`, and saves the whole roster with `save_entry(...)` on every change, so a player can move between slots in one step. The lock, slot, position, pool, one-player-once and entry-limit rules are all checked in the database; the screen turns their messages into plain sentences (`friendlyError` in `src/app/supabase.ts`).
 - **Leaderboard** is `contest_leaderboard(contest_id)`: rank (ties share), total, points per round, provisional flag, players alive. It takes about 40 ms for 500 entries in the tests.
 
 ### Adding tables later
@@ -80,7 +95,7 @@ Taylor creates and owns all accounts.
 1. **Early December: wake the Supabase project.** On the free plan a project pauses after a week without activity. In the Supabase dashboard, open the project and choose **Restore**, then wait for it to come back up. Do this well before the playoffs; a restore can take several minutes.
 2. Check that the ESPN scoreboard and summary endpoints still respond. They are unofficial and can change.
 3. Re-check both presets against the official FanDuel and DraftKings rules pages. If anything changed, update `presets.ts` and generate a new preset migration.
-4. Once the regular season ends, load the playoff field and the Wild Card schedule. Confirm each league's lock time equals the first Wild Card kickoff.
+4. Once the regular season ends, load the playoff field and the Wild Card schedule (`npm run load:reference -- --playoff-field-from-espn`). Confirm each league's lock time equals the first Wild Card kickoff, and that the pick screen shows 14 teams.
 5. Dress rehearsal on the final regular-season weekend (build step 7).
 
 ## Data credits

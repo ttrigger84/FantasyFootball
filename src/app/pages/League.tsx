@@ -15,6 +15,7 @@ export default function League() {
   const [league, setLeague] = useState<League | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [lockAt, setLockAt] = useState<string | null | undefined>(undefined);
+  const [myEntries, setMyEntries] = useState<{ id: string; name: string; picked: number }[]>([]);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +33,9 @@ export default function League() {
       if (contest) {
         const { data: lock } = await supabase.rpc("contest_lock_at", { p_contest: contest.id });
         setLockAt(lock as string | null);
+        const { data: mine } = await supabase.from("entries").select("id, name, picks(count)")
+          .eq("contest_id", contest.id).eq("user_id", session.user.id).order("created_at");
+        setMyEntries((mine ?? []).map((e) => ({ id: e.id as string, name: e.name as string, picked: (e.picks as { count: number }[])[0]?.count ?? 0 })));
       }
       const { data: m } = await supabase.from("league_members").select("user_id").eq("league_id", id);
       const ids = (m ?? []).map((x) => x.user_id as string);
@@ -39,7 +43,7 @@ export default function League() {
       const names = new Map((p ?? []).map((x) => [x.id as string, x.display_name as string]));
       setMembers(ids.map((uid) => ({ user_id: uid, display_name: names.get(uid) ?? "" })));
     })();
-  }, [id]);
+  }, [id, session.user.id]);
 
   if (error) return <main><Link to="/">← My leagues</Link><p className="error">{error}</p></main>;
   if (!league) return <main><p className="muted">Loading…</p></main>;
@@ -49,6 +53,7 @@ export default function League() {
   const inviteLink = appUrl(`join/${league.invite_code}`);
   const preset = SCORING_PRESETS.find((p) => p.id === contest?.scoring_preset_id);
   const slotCount = (s: string) => contest?.contest_slots.find((x) => x.slot === s)?.slot_count ?? 0;
+  const totalSlots = SLOT_TYPES.reduce((a, s) => a + slotCount(s), 0);
 
   async function copyInvite() {
     try {
@@ -79,7 +84,19 @@ export default function League() {
                 ? <>Picks lock <strong>{new Date(lockAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</strong></>
                 : "Picks are locked."}
           </p>
-          <p className="muted small">Picking players opens in the next build step.</p>
+          {myEntries.length > 0 && (
+            <ul className="list plain">
+              {myEntries.map((e) => (
+                <li key={e.id}>
+                  <Link to={`/contest/${contest.id}/picks?entry=${e.id}`}>{e.name}</Link>
+                  <span className="muted small">{e.picked} of {totalSlots} picked</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link className="button primary wide" to={`/contest/${contest.id}/picks`}>
+            {lockAt && new Date(lockAt) <= new Date() ? "See your picks" : myEntries.length ? "Edit your picks" : "Make your picks"}
+          </Link>
           <dl className="settings">
             <dt>Scoring</dt><dd>{preset?.name ?? contest.scoring_preset_id}</dd>
             {SLOT_TYPES.filter((s) => slotCount(s) > 0).map((s) => (
