@@ -1,8 +1,20 @@
 import type { ScoringPreset, ScoringRule, StatLine } from "./types";
 
-/** Points one rule awards for one stat line. */
-export function applyRule(rule: ScoringRule, line: StatLine): number {
-  const raw = line[rule.stat];
+type Values = Record<string, number | undefined>;
+
+/** The stat line plus the preset's derived values (e.g. points allowed). */
+export function resolveValues(line: StatLine, preset: ScoringPreset): Values {
+  const values: Values = { ...line };
+  for (const d of preset.derived ?? []) {
+    if (!d.presentIf.some((k) => line[k] !== undefined)) continue;
+    values[d.name] = d.terms.reduce((s, t) => s + (line[t.stat] ?? 0) * t.weight, 0);
+  }
+  return values;
+}
+
+/** Points one rule awards, given resolved values. */
+export function applyRule(rule: ScoringRule, values: Values): number {
+  const raw = values[rule.stat];
   const value = raw ?? 0;
   switch (rule.kind) {
     case "per_unit":
@@ -22,19 +34,21 @@ export function roundPoints(x: number): number {
 
 /** Fantasy points for one stat line under one preset. */
 export function scoreLine(line: StatLine, preset: ScoringPreset): number {
+  const values = resolveValues(line, preset);
   let total = 0;
-  for (const rule of preset.rules) total += applyRule(rule, line);
+  for (const rule of preset.rules) total += applyRule(rule, values);
   return roundPoints(total);
 }
 
 /** Itemised breakdown, useful for the entry view and for debugging mismatches. */
 export function explainLine(line: StatLine, preset: ScoringPreset) {
+  const values = resolveValues(line, preset);
   return preset.rules
-    .map((rule) => ({ rule, points: roundPoints(applyRule(rule, line)) }))
+    .map((rule) => ({ rule, points: roundPoints(applyRule(rule, values)) }))
     .filter((r) => r.points !== 0);
 }
 
-/** Sum several games (e.g. a player's games in one round, or across the playoffs). */
+/** Sum several games (e.g. a player's games in one round, or across a contest). */
 export function scoreLines(lines: StatLine[], preset: ScoringPreset): number {
   return roundPoints(lines.reduce((s, l) => s + scoreLine(l, preset), 0));
 }

@@ -22,35 +22,64 @@ export interface StatLine {
   fumbles_lost?: number;
   return_td?: number; // punt, kickoff or field-goal return touchdown
   off_fumble_recovery_td?: number;
-  // Team defense
+
+  // ---- Team defense / special teams (one line per team per game) ----
   dst_sack?: number;
   dst_int?: number;
   dst_fumble_recovery?: number;
-  dst_return_td?: number; // any defensive or special-teams return touchdown
+  dst_def_td?: number; // interception or fumble return touchdown
+  dst_st_td?: number; // punt, kickoff, missed-FG or blocked-kick return touchdown
   dst_safety?: number;
-  dst_blocked_kick?: number;
-  dst_2pt_return?: number; // two-point or extra-point return
-  dst_points_allowed?: number;
+  dst_blocked_punt?: number;
+  dst_blocked_fg?: number;
+  dst_blocked_xp?: number;
+  dst_2pt_return?: number; // defensive two-point / extra-point return
+
+  // Raw parts of "points allowed". Each preset combines them its own way
+  // (FanDuel and DraftKings disagree on whether return touchdowns count).
+  allowed_off_td?: number; // opponent rushing, receiving and own-fumble-recovery TDs
+  allowed_st_td?: number; // opponent punt/kick/FG/blocked-kick return TDs
+  allowed_def_td?: number; // opponent INT/fumble return TDs (points off this team's turnovers)
+  allowed_2pt?: number; // opponent successful two-point conversions
+  allowed_2pt_return?: number; // opponent defensive two-point returns
+  allowed_xp?: number;
+  allowed_fg?: number;
+  allowed_safety?: number;
 }
 
 export type StatKey = keyof StatLine;
 
 /**
+ * A value a preset computes from a stat line before applying rules,
+ * as a weighted sum of stats. Example: points allowed.
+ */
+export interface DerivedStat {
+  name: string;
+  terms: { stat: StatKey; weight: number }[];
+  /** Only computed when at least one of these stats is present on the line (so player lines never get a points-allowed score). */
+  presentIf: StatKey[];
+}
+
+/** A rule's input: a raw stat, or the name of one of the preset's derived stats. */
+export type RuleInput = StatKey | string;
+
+/**
  * One row of a scoring preset. Presets are lists of these rows so that a new
  * preset is data, not code.
  *
- * - per_unit: points * value of `stat`
- * - bonus:    `points` once when value of `stat` >= `threshold`
- * - range:    `points` once when `min` <= value of `stat` <= `max` (max may be null = no upper bound)
- *             Only applied when the stat is present on the line (used for points allowed).
+ * - per_unit: points * value
+ * - bonus:    `points` once when value >= `threshold`
+ * - range:    `points` once when `min` <= value <= `max` (max null = no upper bound).
+ *             Skipped when the input is absent from the line.
  */
 export type ScoringRule =
-  | { kind: "per_unit"; stat: StatKey; points: number }
-  | { kind: "bonus"; stat: StatKey; threshold: number; points: number }
-  | { kind: "range"; stat: StatKey; min: number; max: number | null; points: number };
+  | { kind: "per_unit"; stat: RuleInput; points: number }
+  | { kind: "bonus"; stat: RuleInput; threshold: number; points: number }
+  | { kind: "range"; stat: RuleInput; min: number; max: number | null; points: number };
 
 export interface ScoringPreset {
   id: string;
   name: string;
+  derived?: DerivedStat[];
   rules: ScoringRule[];
 }

@@ -1,19 +1,20 @@
-import type { ScoringPreset, ScoringRule } from "./types";
+import type { DerivedStat, ScoringPreset, ScoringRule, StatKey } from "./types";
 
 /*
- * Scoring presets as data. In the database these become rows of a
- * scoring_rules table keyed by preset id; this file is the seed.
+ * Scoring presets as data. In the database these become rows of the
+ * scoring_rules and scoring_derived_terms tables; this file is the seed.
  *
- * STATUS (Dec 2026): neither official rules page could be fetched from the
- * build environment. Values below follow SPEC.md section 5 and are still
- * marked VERIFY there. Rows tagged `unverified` are believed, not confirmed.
+ * Verified 2026-12-13 against the official pages:
+ *   DraftKings: https://www.draftkings.com/help/rules/nfl/classic
+ *   FanDuel:    https://www.fanduel.com/rules (NFL section)
+ * Kickers are excluded from the product, so kicking rules are omitted.
  */
 
-const passing = (int: number): ScoringRule[] => [
+const passing: ScoringRule[] = [
   { kind: "per_unit", stat: "pass_yds", points: 0.04 },
   { kind: "per_unit", stat: "pass_td", points: 4 },
   { kind: "bonus", stat: "pass_yds", threshold: 300, points: 3 },
-  { kind: "per_unit", stat: "pass_int", points: int },
+  { kind: "per_unit", stat: "pass_int", points: -1 },
 ];
 
 const rushRec = (perReception: number): ScoringRule[] => [
@@ -32,51 +33,108 @@ const twoPoint: ScoringRule[] = [
   { kind: "per_unit", stat: "rec_2pt", points: 2 },
 ];
 
-const dkPointsAllowed: ScoringRule[] = [
-  { kind: "range", stat: "dst_points_allowed", min: 0, max: 0, points: 10 },
-  { kind: "range", stat: "dst_points_allowed", min: 1, max: 6, points: 7 },
-  { kind: "range", stat: "dst_points_allowed", min: 7, max: 13, points: 4 },
-  { kind: "range", stat: "dst_points_allowed", min: 14, max: 20, points: 1 },
-  { kind: "range", stat: "dst_points_allowed", min: 21, max: 27, points: 0 },
-  { kind: "range", stat: "dst_points_allowed", min: 28, max: 34, points: -1 },
-  { kind: "range", stat: "dst_points_allowed", min: 35, max: null, points: -4 },
+const otherOffense: ScoringRule[] = [
+  { kind: "per_unit", stat: "return_td", points: 6 },
+  { kind: "per_unit", stat: "off_fumble_recovery_td", points: 6 },
 ];
+
+// Both sites use the same points-allowed tiers; they differ in how points allowed is counted.
+const pointsAllowedTiers: ScoringRule[] = [
+  { kind: "range", stat: "points_allowed", min: 0, max: 0, points: 10 },
+  { kind: "range", stat: "points_allowed", min: 1, max: 6, points: 7 },
+  { kind: "range", stat: "points_allowed", min: 7, max: 13, points: 4 },
+  { kind: "range", stat: "points_allowed", min: 14, max: 20, points: 1 },
+  { kind: "range", stat: "points_allowed", min: 21, max: 27, points: 0 },
+  { kind: "range", stat: "points_allowed", min: 28, max: 34, points: -1 },
+  { kind: "range", stat: "points_allowed", min: 35, max: null, points: -4 },
+];
+
+const ALLOWED: StatKey[] = [
+  "allowed_off_td", "allowed_st_td", "allowed_def_td", "allowed_2pt",
+  "allowed_2pt_return", "allowed_xp", "allowed_fg", "allowed_safety",
+];
+
+/**
+ * DraftKings: "Rushing TDs, Passing TDs, Offensive Fumble Recovery TDs, Punt Return TDs,
+ * Kick Return TDs, FG Return TDs, Blocked FG TDs, Blocked Punt TDs, 2pt conversions,
+ * 2 Point Conversion/Extra-point Returns, Extra-points, Field-goals". Excludes points
+ * off the team's own offensive turnovers (opponent defensive TDs) and safeties.
+ */
+const dkPointsAllowed: DerivedStat = {
+  name: "points_allowed",
+  presentIf: ALLOWED,
+  terms: [
+    { stat: "allowed_off_td", weight: 6 },
+    { stat: "allowed_st_td", weight: 6 },
+    { stat: "allowed_2pt", weight: 2 },
+    { stat: "allowed_2pt_return", weight: 2 },
+    { stat: "allowed_xp", weight: 1 },
+    { stat: "allowed_fg", weight: 3 },
+  ],
+};
+
+/**
+ * FanDuel: "6 * (Rushing TD + Receiving TD + Own fumbles recovered for TD)
+ * + 2 * (Two point conversions) + Extra points + 3 * (Field Goals)".
+ */
+const fdPointsAllowed: DerivedStat = {
+  name: "points_allowed",
+  presentIf: ALLOWED,
+  terms: [
+    { stat: "allowed_off_td", weight: 6 },
+    { stat: "allowed_2pt", weight: 2 },
+    { stat: "allowed_xp", weight: 1 },
+    { stat: "allowed_fg", weight: 3 },
+  ],
+};
 
 export const DRAFTKINGS: ScoringPreset = {
   id: "draftkings",
   name: "DraftKings",
+  derived: [dkPointsAllowed],
   rules: [
-    ...passing(-1),
+    ...passing,
     ...rushRec(1),
     { kind: "per_unit", stat: "fumbles_lost", points: -1 },
     ...twoPoint,
-    { kind: "per_unit", stat: "return_td", points: 6 },
-    { kind: "per_unit", stat: "off_fumble_recovery_td", points: 6 },
+    ...otherOffense,
     // Team defense
     { kind: "per_unit", stat: "dst_sack", points: 1 },
     { kind: "per_unit", stat: "dst_int", points: 2 },
     { kind: "per_unit", stat: "dst_fumble_recovery", points: 2 },
-    { kind: "per_unit", stat: "dst_return_td", points: 6 },
+    { kind: "per_unit", stat: "dst_def_td", points: 6 },
+    { kind: "per_unit", stat: "dst_st_td", points: 6 },
     { kind: "per_unit", stat: "dst_safety", points: 2 },
-    { kind: "per_unit", stat: "dst_blocked_kick", points: 2 },
+    // "Blocked Kick": DraftKings does not say whether a blocked extra point counts; we count punts and FGs.
+    { kind: "per_unit", stat: "dst_blocked_punt", points: 2 },
+    { kind: "per_unit", stat: "dst_blocked_fg", points: 2 },
     { kind: "per_unit", stat: "dst_2pt_return", points: 2 },
-    ...dkPointsAllowed,
+    ...pointsAllowedTiers,
   ],
 };
 
 export const FANDUEL: ScoringPreset = {
   id: "fanduel",
   name: "FanDuel",
+  derived: [fdPointsAllowed],
   rules: [
-    ...passing(-1), // unverified
+    ...passing,
     ...rushRec(0.5),
+    // The page says "Fumble = -2"; last season's sheet confirms this means fumbles lost.
     { kind: "per_unit", stat: "fumbles_lost", points: -2 },
-    ...twoPoint, // unverified
-    { kind: "per_unit", stat: "return_td", points: 6 }, // unverified
-    { kind: "per_unit", stat: "off_fumble_recovery_td", points: 6 }, // unverified
-    // Team defense: only sack and fumble recovery are believed; the rest is unknown (see SPEC 5)
+    ...twoPoint,
+    ...otherOffense,
+    // Team defense
     { kind: "per_unit", stat: "dst_sack", points: 1 },
+    { kind: "per_unit", stat: "dst_int", points: 2 },
     { kind: "per_unit", stat: "dst_fumble_recovery", points: 2 },
+    { kind: "per_unit", stat: "dst_st_td", points: 6 },
+    // NOT LISTED on FanDuel's page: interception / fumble return TD. Assumed 6 pending Taylor.
+    { kind: "per_unit", stat: "dst_def_td", points: 6 },
+    { kind: "per_unit", stat: "dst_safety", points: 2 },
+    { kind: "per_unit", stat: "dst_blocked_punt", points: 2 }, // FanDuel lists only "Blocked Punt"
+    { kind: "per_unit", stat: "dst_2pt_return", points: 2 },
+    ...pointsAllowedTiers,
   ],
 };
 

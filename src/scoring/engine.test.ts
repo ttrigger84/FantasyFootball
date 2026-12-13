@@ -48,20 +48,48 @@ describe("rule kinds", () => {
   });
 });
 
-describe("DraftKings team defense", () => {
+describe("team defense", () => {
+  // Field goals only, so both presets count points allowed the same way.
+  const allowedFgs = (pts: number): StatLine => ({ allowed_fg: pts / 3 });
+
   it.each([
-    [0, 10], [1, 7], [6, 7], [7, 4], [13, 4], [14, 1], [20, 1], [21, 0], [27, 0], [28, -1], [34, -1], [35, -4], [52, -4],
-  ])("%i points allowed = %i", (pa, pts) => {
-    expect(scoreLine({ dst_points_allowed: pa }, DRAFTKINGS)).toBe(pts);
+    [0, 10], [3, 7], [6, 7], [9, 4], [12, 4], [15, 1], [18, 1], [21, 0], [27, 0], [30, -1], [33, -1], [36, -4], [51, -4],
+  ])("%i points allowed = %i under both presets", (pa, pts) => {
+    expect(scoreLine(allowedFgs(pa), DRAFTKINGS)).toBe(pts);
+    expect(scoreLine(allowedFgs(pa), FANDUEL)).toBe(pts);
   });
 
-  it("counting stats", () => {
+  it("a shutout line with no scoring still gets the 0-points-allowed tier", () => {
+    expect(scoreLine({ allowed_fg: 0 }, FANDUEL)).toBe(10);
+  });
+
+  it("presets disagree on opponent return touchdowns", () => {
+    // Opponent: 2 offensive TDs + XPs, 1 kickoff-return TD + XP.
+    const line: StatLine = { allowed_off_td: 2, allowed_st_td: 1, allowed_xp: 3 };
+    expect(scoreLine(line, DRAFTKINGS)).toBe(0); // 21 allowed
+    expect(scoreLine(line, FANDUEL)).toBe(1); // 15 allowed: return TD not counted, its XP is
+  });
+
+  it("neither preset counts points off the team's own offensive turnovers", () => {
+    const line: StatLine = { allowed_def_td: 2, allowed_xp: 2 };
+    expect(scoreLine(line, DRAFTKINGS)).toBe(7); // 2 allowed (the XPs)
+  });
+
+  it("counting stats, DraftKings", () => {
     expect(
       scoreLine(
-        { dst_sack: 3, dst_int: 1, dst_fumble_recovery: 1, dst_return_td: 1, dst_safety: 1, dst_blocked_kick: 1, dst_2pt_return: 1, dst_points_allowed: 17 },
+        { dst_sack: 3, dst_int: 1, dst_fumble_recovery: 1, dst_def_td: 1, dst_st_td: 1, dst_safety: 1, dst_blocked_punt: 1, dst_blocked_fg: 1, dst_2pt_return: 1, allowed_off_td: 2, allowed_xp: 2 },
         DRAFTKINGS,
       ),
-    ).toBe(3 + 2 + 2 + 6 + 2 + 2 + 2 + 1);
+    ).toBe(3 + 2 + 2 + 6 + 6 + 2 + 2 + 2 + 2 + 1);
+  });
+
+  it("FanDuel scores only blocked punts", () => {
+    expect(scoreLine({ dst_blocked_punt: 1, dst_blocked_fg: 1, allowed_fg: 1 }, FANDUEL)).toBe(2 + 7);
+  });
+
+  it("player lines never get a points-allowed score", () => {
+    expect(scoreLine({ rush_yds: 50 }, DRAFTKINGS)).toBe(5);
   });
 });
 
@@ -103,8 +131,8 @@ describe("2025 postseason fixture", () => {
     rows.filter((r) => norm(r.player_display_name) === norm(name) && Number(r.week) === week).map(statLineFromNflverse);
 
   const KNOWN_SHEET_DISCREPANCIES: Record<string, number> = {
-    "James Cook|20": 3, // sheet omits the 100-yard rushing bonus (117 yds per nflverse)
-    "Josh Allen|20": 2, // sheet counts one more lost fumble than nflverse (2 lost of 3 fumbles)
+    "James Cook|20": 3, // sheet omits the 100-yard rushing bonus (117 yds per nflverse and ESPN)
+    "Josh Allen|20": 2, // sheet charges all 3 fumbles; nflverse and ESPN both have 2 lost
   };
 
   for (const p of fixture.players) {

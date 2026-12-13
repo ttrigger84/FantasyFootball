@@ -25,17 +25,18 @@ I think the sheet's source was wrong or provisional for this game, and nflverse 
 
 The fixture also has a **blank cell: Cooper Kupp, Conference round**. He played (4 catches, 36 yards, 1 TD), which is 11.6 points under FanDuel. James's entry was short by that amount; he stays 11th either way.
 
-## VERIFY items from SPEC.md
+## VERIFY items from SPEC.md (checked 2026-12-13)
 
 | Item | Status |
 |---|---|
-| nflverse players file has ESPN ids | **Confirmed.** The `espn_id` column is filled for about 18,000 players. |
+| DraftKings values (section 5) | **Confirmed** against draftkings.com/help/rules/nfl/classic. Every value in the spec matches. |
+| FanDuel offense values | **Confirmed** against fanduel.com/rules: 0.5 per reception, 0.04 per passing yard, 4 per passing TD, -1 per interception, +3 at 300 passing yards and at 100 rushing or receiving yards, 2-point conversions 2, return TDs 6, own-fumble-recovery TD 6. The page says "Fumble = -2". Last season's sheet charged only *lost* fumbles in 8 games where a player fumbled without losing it, so this means fumbles lost. |
+| FanDuel defense values | **Mostly confirmed:** sack 1, interception 2, fumble recovery 2, kick/punt return TD 6, extra-point return 2, safety 2, blocked punt 2 (blocked field goals are not listed), and points-allowed tiers the same as DraftKings. **Not on the page:** interception or fumble *return* touchdowns. Set to 6 pending Taylor. |
+| Points allowed | **The sites define it differently.** DraftKings counts opponent kick and punt return TDs against the defense; FanDuel counts only offensive TDs, 2-point conversions, extra points and field goals. Defense stat lines store the raw parts, and each preset defines its own formula as data. |
+| nflverse players file has ESPN ids | **Confirmed.** The `espn_id` column is filled for about 18,000 players. Match by id, not name: there are two "Josh Allen"s, and ESPN calls Cook "James Cook III". |
 | nflverse rows carry POST season type | **Confirmed.** 882 POST rows across weeks 19-22. The schedule file lists all 13 playoff games with kickoff times. |
-| FanDuel values in section 5 | **Not confirmed from the official page:** fanduel.com is not reachable from this build environment. Indirect evidence: the sheet matches 0.5 per reception, 0.04 per passing yard, 4 per passing TD, -1 per interception, -2 per fumble lost, and the 300- and 100-yard bonuses. That shows what the sheet used, not what FanDuel publishes. |
-| DraftKings values in section 5 | **Not confirmed:** draftkings.com is not reachable from this build environment. |
-| 2-point conversions, return TDs, fumble-recovery TDs | **Untested by real data.** None happened to a fixture player last postseason. Unit tests cover them. |
-| Team defense values | **Untested by real data.** The fixture has no DST slot. FanDuel DST values beyond sack and fumble recovery are still unknown. |
-| ESPN per-game summary endpoint | **Not checked:** site.api.espn.com is blocked by this environment's network policy. |
+| ESPN summary endpoint for postseason | **Confirmed** (`.../nfl/summary?event=<id>`, e.g. 401772982, Buffalo at Denver). It has passing, rushing, receiving (receptions included), fumbles with a LOST column, and kick/punt return TDs. **No two-point column:** two-pointers must be read from scoring-play text ("X Pass to Y for Two-Point Conversion"). Checked against nflverse: the one successful 2025 playoff two-pointer (Williams to Loveland) is in both. |
+| The two sheet differences | ESPN agrees with nflverse on Cook (117 yards) and Allen (2 lost). So the **sheet was wrong**, not the data. |
 
 ## What was built
 
@@ -43,7 +44,7 @@ The fixture also has a **blank cell: Cooper Kupp, Conference round**. He played 
 - `src/scoring/presets.ts`: both presets as data rows (per-unit, threshold bonus, range). This is the seed for the scoring_rules table.
 - `src/scoring/engine.ts`: pure scoring functions, an itemised breakdown, and ranking where ties share a rank.
 - `src/scoring/nflverse.ts`: maps nflverse rows to stat lines; also a small CSV parser.
-- `src/scoring/engine.test.ts`: 173 tests, including every fixture cell.
+- `src/scoring/engine.test.ts`: 178 tests, including every fixture cell.
 - `scripts/compare-fixture.ts`: regenerates `fixtures/comparison-report.md`, which lists every player and round.
 
 Run with `npm test`, `npm run typecheck` and `npm run compare -- <path to stats_player_week_2025.csv>`.
