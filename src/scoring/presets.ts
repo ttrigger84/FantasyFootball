@@ -129,7 +129,7 @@ export const FANDUEL: ScoringPreset = {
     { kind: "per_unit", stat: "dst_int", points: 2 },
     { kind: "per_unit", stat: "dst_fumble_recovery", points: 2 },
     { kind: "per_unit", stat: "dst_st_td", points: 6 },
-    // NOT LISTED on FanDuel's page: interception / fumble return TD. Assumed 6 pending Taylor.
+    // Not listed on FanDuel's page: interception / fumble return TD. 6, as decided by Taylor (Dec 2026).
     { kind: "per_unit", stat: "dst_def_td", points: 6 },
     { kind: "per_unit", stat: "dst_safety", points: 2 },
     { kind: "per_unit", stat: "dst_blocked_punt", points: 2 }, // FanDuel lists only "Blocked Punt"
