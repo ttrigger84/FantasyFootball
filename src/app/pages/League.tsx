@@ -88,15 +88,23 @@ export default function League() {
             <ul className="list plain">
               {myEntries.map((e) => (
                 <li key={e.id}>
-                  <Link to={`/contest/${contest.id}/picks?entry=${e.id}`}>{e.name}</Link>
+                  <Link to={`/entry/${e.id}`}>{e.name}</Link>
                   <span className="muted small">{e.picked} of {totalSlots} picked</span>
                 </li>
               ))}
             </ul>
           )}
-          <Link className="button primary wide" to={`/contest/${contest.id}/picks`}>
-            {lockAt && new Date(lockAt) <= new Date() ? "See your picks" : myEntries.length ? "Edit your picks" : "Make your picks"}
-          </Link>
+          {lockAt && new Date(lockAt) <= new Date() ? (
+            <div className="row">
+              <Link className="button primary wide" to={`/contest/${contest.id}`}>Leaderboard</Link>
+              <Link className="button wide" to={`/contest/${contest.id}/players`}>Players</Link>
+            </div>
+          ) : (
+            <div className="row">
+              <Link className="button primary wide" to={`/contest/${contest.id}/picks`}>{myEntries.length ? "Edit your picks" : "Make your picks"}</Link>
+              <Link className="button wide" to={`/contest/${contest.id}`}>Leaderboard</Link>
+            </div>
+          )}
           <dl className="settings">
             <dt>Scoring</dt><dd>{preset?.name ?? contest.scoring_preset_id}</dd>
             {SLOT_TYPES.filter((s) => slotCount(s) > 0).map((s) => (

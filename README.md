@@ -2,7 +2,7 @@
 
 A mobile-first website for an NFL playoff fantasy tournament. Each person picks one roster before the first playoff kickoff; it scores across every playoff game. Leagues are invite-only, and each league has a commissioner.
 
-Status: **build steps 1-4 are done** (scoring engine; database and row-level security; sign-in and leagues; pick screen and lock). See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
+Status: **build steps 1-5 are done** (scoring engine; database and row-level security; sign-in and leagues; pick screen and lock; leaderboard, entry view and player pool). See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
 
 ## Layout
 
@@ -14,7 +14,7 @@ Status: **build steps 1-4 are done** (scoring engine; database and row-level sec
 | `supabase/tests/` | Database tests, plus `supabase-stub.sql`, a stand-in for Supabase auth used only by the tests. |
 | `fixtures/` | Last season's sheet (`last-season-fixture.json`), the matching nflverse rows, and the comparison report. |
 | `src/data/` | Reference data loader (pure part): the 32 teams, nflverse players/games/stats to rows, ESPN standings to playoff field. |
-| `src/app/pages/Picks.tsx` | The pick screen. |
+| `src/app/pages/` | Pages: sign-in, leagues, pick screen (`Picks`), leaderboard, entry view (`Entry`), player pool (`Pool`). |
 | `scripts/` | Fixture comparison, preset SQL generator, database test runner, reference data loader. |
 
 ## Local setup
@@ -72,6 +72,7 @@ npm run gen:presets -- supabase/migrations/<timestamp>_presets_update.sql
 
   Then update the test in `supabase/tests/db.test.ts` that compares the committed file.
 - **Pick screen** (`/contest/<id>/picks`) loads everything with one call, `pick_screen(contest)`, and saves the whole roster with `save_entry(...)` on every change, so a player can move between slots in one step. The lock, slot, position, pool, one-player-once and entry-limit rules are all checked in the database; the screen turns their messages into plain sentences (`friendlyError` in `src/app/supabase.ts`).
+- **Results pages** each load with one call: `leaderboard_screen`, `entry_screen` and `pool_screen`. They run as the signed-in person, so before the lock they show only that person's own entries, and the player pool stays empty. The leaderboard refreshes every minute while games are being played. A replay of the 2025 playoffs with last season's 12 real entries gives the same totals as `fixtures/comparison-report.md` (FanDuel column).
 - **Leaderboard** is `contest_leaderboard(contest_id)`: rank (ties share), total, points per round, provisional flag, players alive. It takes about 40 ms for 500 entries in the tests.
 
 ### Adding tables later

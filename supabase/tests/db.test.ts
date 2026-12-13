@@ -496,6 +496,68 @@ d("database", () => {
     });
   });
 
+  describe("results screens", () => {
+    const SEASON = 2097;
+    let contest: string, bobEntry: string, aliceEntry: string;
+    const call = (uid: string, fn: string, arg: string) => asUser(uid, async (q) => (await q(`select ${fn}($1) as s`, [arg])).rows[0].s);
+
+    beforeAll(async () => {
+      await makeSeason(SEASON, "now() + interval '1 day'");
+      let code: string;
+      ({ contest, code } = await createLeague(alice, SEASON));
+      await join(bob, code);
+      bobEntry = await newEntry(bob, contest, "Bob");
+      aliceEntry = await newEntry(alice, contest, "Alice");
+      await pick(bob, bobEntry, "QB", 0, "BUF_QB1");
+      await pick(bob, bobEntry, "QB", 1, "SEA_QB1");
+      await pick(alice, aliceEntry, "QB", 0, "BUF_QB1");
+      await pick(alice, aliceEntry, "QB", 1, "DEN_QB1");
+    });
+
+    it("before the lock: entry count for members, own rows only, pool empty, others' entries hidden", async () => {
+      const lb = await call(bob, "leaderboard_screen", contest);
+      expect(lb.locked).toBe(false);
+      expect(lb.entry_count).toBe(2);
+      expect(lb.rounds.map((r: { game_type: string }) => r.game_type)).toEqual(["WC", "DIV"]);
+      expect(lb.rows.map((r: { name: string }) => r.name)).toEqual(["Bob"]);
+      expect((await call(bob, "pool_screen", contest)).players).toEqual([]);
+      await expect(call(bob, "entry_screen", aliceEntry)).rejects.toThrow(/entry not found/);
+      await expect(call(carol, "leaderboard_screen", contest)).rejects.toThrow(/contest not found/);
+      expect((await asUser(carol, (q) => q("select contest_entry_count($1) n", [contest]))).rows[0].n).toBeNull();
+    });
+
+    it("after the lock: leaderboard, entry view and pool for the whole league", async () => {
+      const wc = `${SEASON}_19_BUF_DEN`;
+      await db(`insert into stat_lines (player_id, game_id, source, stats) values
+        ('BUF_QB1', $1, 'nflverse', '{"pass_yds": 300, "pass_td": 2}'),
+        ('DEN_QB1', $1, 'espn', '{"pass_yds": 100}')`, [wc]);
+      await db("update games set kickoff = now() - interval '3 hours', status = 'final', home_score = 27, away_score = 20 where id = $1", [wc]);
+
+      const lb = await call(bob, "leaderboard_screen", contest);
+      expect(lb.locked).toBe(true);
+      expect(lb.rows.map((r: { name: string; owner: string; rank: number; total: number; mine: boolean; alive: number; provisional: boolean }) =>
+        [r.rank, r.name, r.owner, Number(r.total), r.mine, r.alive, r.provisional])).toEqual([
+        [1, "Alice", "Alice", 27, false, 1, true], // BUF is out; DEN's line is ESPN (provisional)
+        [2, "Bob", "Bobby", 23, true, 1, false],
+      ]);
+      expect(lb.rows[0].rounds).toEqual({ 19: 27 });
+
+      const e = await call(bob, "entry_screen", aliceEntry);
+      expect(e.entry).toMatchObject({ name: "Alice", owner: "Alice", mine: false, rank: 1, provisional: true });
+      expect(Number(e.entry.total)).toBe(27);
+      expect(e.slots.map((x: { slot: string }) => x.slot)).toEqual(["QB", "RB", "WR", "TE", "FLEX", "DST"]);
+      const byId = Object.fromEntries(e.picks.map((p: { player_id: string }) => [p.player_id, p]));
+      expect(byId.BUF_QB1).toMatchObject({ out: true, rounds: { 19: 23 }, provisional: false });
+      expect(byId.DEN_QB1).toMatchObject({ out: false, rounds: { 19: 4 }, provisional: true });
+
+      const pool = await call(alice, "pool_screen", contest);
+      expect(pool.players.map((p: { id: string; picks: number; pct: number; total: number }) => [p.id, p.picks, Number(p.pct), Number(p.total)])).toEqual([
+        ["BUF_QB1", 2, 100, 23], ["DEN_QB1", 1, 50, 4], ["SEA_QB1", 1, 50, 0],
+      ]);
+      await expect(call(carol, "pool_screen", contest)).rejects.toThrow(/contest not found/);
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;

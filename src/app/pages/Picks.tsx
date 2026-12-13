@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ContestTabs } from "../contest";
 import { friendlyError, SCORING_PRESETS, supabase } from "../supabase";
 
 interface Slot { slot: string; count: number; eligible: string[] }
@@ -157,7 +158,8 @@ export default function Picks() {
   return (
     <main className="picks">
       <Link to={`/league/${data.contest.league_id}`}>← {data.contest.league_name}</Link>
-      <h1>{data.contest.season} playoffs: your picks</h1>
+      <h1>{data.contest.season} playoffs</h1>
+      <ContestTabs contestId={data.contest.id} />
 
       <LockBanner lockAt={lockAt} now={now} locked={locked} />
 

@@ -8,6 +8,9 @@ import Join from "./pages/Join";
 import League from "./pages/League";
 import Login from "./pages/Login";
 import Picks from "./pages/Picks";
+import Leaderboard from "./pages/Leaderboard";
+import Entry from "./pages/Entry";
+import Pool from "./pages/Pool";
 import { SessionContext, supabase } from "./supabase";
 import "./styles.css";
 
@@ -57,7 +60,10 @@ function App() {
         <Route path="/" element={<RequireSession><Home /></RequireSession>} />
         <Route path="/new" element={<RequireSession><CreateLeague /></RequireSession>} />
         <Route path="/league/:id" element={<RequireSession><League /></RequireSession>} />
+        <Route path="/contest/:id" element={<RequireSession><Leaderboard /></RequireSession>} />
+        <Route path="/contest/:id/players" element={<RequireSession><Pool /></RequireSession>} />
         <Route path="/contest/:id/picks" element={<RequireSession><Picks /></RequireSession>} />
+        <Route path="/entry/:id" element={<RequireSession><Entry /></RequireSession>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <footer className="credit">Stats: <a href="https://github.com/nflverse" target="_blank" rel="noreferrer">nflverse</a> (CC BY 4.0)</footer>
