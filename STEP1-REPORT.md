@@ -19,9 +19,9 @@ Both misses come from the same game, Buffalo at Denver in the Divisional round:
 | Player | Sheet | nflverse + FanDuel | Likely cause |
 |---|---|---|---|
 | James Cook | 13.1 | 16.1 | The sheet leaves out the 100-yard rushing bonus. nflverse has 24 carries for 117 yards. |
-| Josh Allen | 21.92 | 23.92 | The sheet has one more lost fumble than nflverse. nflverse has 3 fumbles, 2 of them lost. |
+| Josh Allen | 21.92 | 23.92 | The sheet charges all 3 of his fumbles. nflverse and ESPN both say only 2 were lost. |
 
-I think the sheet's source was wrong or provisional for this game, and nflverse is right. It's the kind of thing the nightly nflverse overwrite is meant to fix. The tests record both cells as known sheet errors.
+ESPN's box score agrees with nflverse on both, so these are errors in the sheet. The tests record both cells as known sheet errors.
 
 The fixture also has a **blank cell: Cooper Kupp, Conference round**. He played (4 catches, 36 yards, 1 TD), which is 11.6 points under FanDuel. James's entry was short by that amount; he stays 11th either way.
 
