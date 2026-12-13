@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supabase, useSession } from "../supabase";
+import { appUrl, friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supabase, useSession } from "../supabase";
 
 interface Contest {
   id: string; name: string; season: number; scoring_preset_id: string; max_entries_per_user: number;
@@ -46,7 +46,7 @@ export default function League() {
 
   const isCommissioner = league.commissioner_id === session.user.id;
   const contest = league.contests[0];
-  const inviteLink = `${window.location.origin}/join/${league.invite_code}`;
+  const inviteLink = appUrl(`join/${league.invite_code}`);
   const preset = SCORING_PRESETS.find((p) => p.id === contest?.scoring_preset_id);
   const slotCount = (s: string) => contest?.contest_slots.find((x) => x.slot === s)?.slot_count ?? 0;
 

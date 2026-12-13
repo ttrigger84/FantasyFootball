@@ -49,7 +49,7 @@ function LoginRoute() {
 
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/join/:code" element={<Join />} />

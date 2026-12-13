@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { friendlyError, pendingInvite, supabase } from "../supabase";
 
 /** /join/:code — join a league, signing in first if needed. */
@@ -31,7 +31,7 @@ export default function Join() {
       {error ? (
         <>
           <p className="error">{error}</p>
-          <a href="/">Go to my leagues</a>
+          <Link to="/">Go to my leagues</Link>
         </>
       ) : (
         <p className="muted center">Joining league…</p>

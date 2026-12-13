@@ -9,7 +9,7 @@
     "gen:presets": "tsx scripts/gen-preset-sql.ts",
     "test:db": "bash scripts/test-db.sh",
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && cp dist/index.html dist/404.html",
     "preview": "vite preview"
   },
   "author": "",

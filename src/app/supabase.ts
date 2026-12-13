@@ -11,6 +11,9 @@ export const supabase = createClient(url, key, {
   auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
+/** Full URL of a page in the app, e.g. appUrl('join/abc'). Works under a sub-path (GitHub Pages). */
+export const appUrl = (path = "") => window.location.origin + import.meta.env.BASE_URL + path.replace(/^\//, "");
+
 export const SessionContext = createContext<Session | null>(null);
 export const useSession = () => useContext(SessionContext);
 

@@ -69,7 +69,11 @@ Google sign-in only. Supabase's built-in email service sends 2 emails an hour, a
 
 ## Deployment
 
-Not yet set up (build steps 3-7). Taylor creates and owns the Supabase project, the hosting and any domain.
+- **Site:** GitHub Pages at https://ttrigger84.github.io/FantasyFootball/. `.github/workflows/deploy-pages.yml` tests, builds and publishes on every push to the repository's default branch. One-time setup: repo **Settings**, then **Pages**, then **Source: GitHub Actions**. GitHub Pages is free only while the repository is public.
+- **Database and sign-in:** Supabase project `onziylhwegympcvoqykn`. Database changes are applied by pasting into the SQL Editor (or by a session that has a Supabase access token saved for `api.supabase.com`). The site only uses the public (publishable) key.
+- **Local development:** copy `.env.example` to `.env.local`, fill in the two public values, then run `npm run dev`. Add `http://localhost:5173` to the redirect URLs in Supabase (Authentication, then URL Configuration) to sign in locally.
+
+Taylor creates and owns all accounts.
 
 ## Yearly checklist (draft, to be completed with steps 6-7)
 

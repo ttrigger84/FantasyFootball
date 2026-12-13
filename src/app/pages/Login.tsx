@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { friendlyError, pendingInvite, supabase } from "../supabase";
+import { appUrl, friendlyError, pendingInvite, supabase } from "../supabase";
 
 // Google sign-in only (Taylor, Dec 2026). Supabase's built-in email sends 2 emails an hour,
 // to project team members only, so emailed links would need a separate email service.
@@ -11,7 +11,7 @@ export default function Login() {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin + "/" },
+      options: { redirectTo: appUrl() },
     });
     if (error) setError(friendlyError(error));
   }
