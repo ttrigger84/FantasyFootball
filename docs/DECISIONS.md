@@ -15,3 +15,5 @@ Answers Taylor has given to open questions in `SPEC.md`, and choices made during
 | 2026-12-13 | Player pool: QB/RB/WR/TE on a current roster per nflverse (practice squad and injured reserve included, flagged on the pick screen; cut and retired players left out). Fullbacks count as RB. |
 | 2026-12-13 | The pick list is sorted by each player's regular-season points under the contest's scoring preset. |
 | 2026-12-13 | Picks save automatically on every change (no Save button). An entry is created with the first pick, named after the person. |
+| 2026-12-13 | Playoff field: **filled automatically from ESPN standings** once every regular-season game is final (scheduled job, step 6), with a site-admin screen to check and correct it. |
+| 2026-12-13 | Taylor's profile is the site admin. |
