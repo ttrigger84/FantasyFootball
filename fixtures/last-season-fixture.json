@@ -1,0 +1,925 @@
+{
+ "note": "Exported from the commissioner's Google Sheet for the 2025 NFL season playoffs (games played January-February 2026). round_points are the hand-entered fantasy points per round in order: Wild Card, Divisional, Conference, Super Bowl. null means the cell was blank. The scoring rules that produced these numbers are unknown. Player names were normalised from sheet nicknames; sheet_name keeps the original.",
+ "roster_format": {
+  "QB": 2,
+  "RB": 2,
+  "WR": 2,
+  "TE": 1,
+  "FLEX": 2
+ },
+ "players": [
+  {
+   "name": "Puka Nacua",
+   "sheet_name": "Puka Nacua",
+   "round_points": [
+    32.5,
+    8.7,
+    30.4,
+    0.0
+   ],
+   "total": 71.6
+  },
+  {
+   "name": "Matthew Stafford",
+   "sheet_name": "Matt Stafford",
+   "round_points": [
+    26.16,
+    10.22,
+    31.56,
+    0.0
+   ],
+   "total": 67.94
+  },
+  {
+   "name": "Drake Maye",
+   "sheet_name": "Drake Maye",
+   "round_points": [
+    18.32,
+    15.16,
+    15.94,
+    19.5
+   ],
+   "total": 68.92
+  },
+  {
+   "name": "Jaxon Smith-Njigba",
+   "sheet_name": "JSN",
+   "round_points": [
+    0.0,
+    9.4,
+    29.3,
+    4.7
+   ],
+   "total": 43.4
+  },
+  {
+   "name": "Kyren Williams",
+   "sheet_name": "Kyren Williams",
+   "round_points": [
+    14.5,
+    25.7,
+    13.1,
+    0.0
+   ],
+   "total": 53.3
+  },
+  {
+   "name": "Travis Etienne",
+   "sheet_name": "ETN",
+   "round_points": [
+    20.1,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 20.1
+  },
+  {
+   "name": "Saquon Barkley",
+   "sheet_name": "Saquon Barkley",
+   "round_points": [
+    17.6,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 17.6
+  },
+  {
+   "name": "James Cook",
+   "sheet_name": "James Cook",
+   "round_points": [
+    6.1,
+    13.1,
+    0.0,
+    0.0
+   ],
+   "total": 19.2
+  },
+  {
+   "name": "Davante Adams",
+   "sheet_name": "Davanta Adams",
+   "round_points": [
+    9.7,
+    3.4,
+    16.9,
+    0.0
+   ],
+   "total": 30
+  },
+  {
+   "name": "Nico Collins",
+   "sheet_name": "Nico Collins",
+   "round_points": [
+    3.6,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 3.6
+  },
+  {
+   "name": "TreVeyon Henderson",
+   "sheet_name": "TreVeyon Henderson",
+   "round_points": [
+    4.1,
+    2.8,
+    0.5,
+    6.0
+   ],
+   "total": 13.4
+  },
+  {
+   "name": "Trevor Lawrence",
+   "sheet_name": "Trevor Lawrence",
+   "round_points": [
+    21.38,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 21.38
+  },
+  {
+   "name": "Brenton Strange",
+   "sheet_name": "Brenton Strange",
+   "round_points": [
+    1.9,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 1.9
+  },
+  {
+   "name": "Christian McCaffrey",
+   "sheet_name": "CMC",
+   "round_points": [
+    26.4,
+    9.9,
+    0.0,
+    0.0
+   ],
+   "total": 36.3
+  },
+  {
+   "name": "Hunter Henry",
+   "sheet_name": "Hunter Henry",
+   "round_points": [
+    13.9,
+    1.0,
+    2.2,
+    4.6
+   ],
+   "total": 21.7
+  },
+  {
+   "name": "RJ Harvey",
+   "sheet_name": "RJ Harvey",
+   "round_points": [
+    0.0,
+    9.1,
+    7.9,
+    0.0
+   ],
+   "total": 17
+  },
+  {
+   "name": "Stefon Diggs",
+   "sheet_name": "Stef Diggs",
+   "round_points": [
+    2.6,
+    12.0,
+    4.2,
+    5.2
+   ],
+   "total": 24
+  },
+  {
+   "name": "Parker Washington",
+   "sheet_name": "Parker Washington",
+   "round_points": [
+    23.4,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 23.4
+  },
+  {
+   "name": "Jakobi Meyers",
+   "sheet_name": "Jakobi Meyers",
+   "round_points": [
+    1.7,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 1.7
+  },
+  {
+   "name": "Brock Purdy",
+   "sheet_name": "Brock Purdy",
+   "round_points": [
+    18.88,
+    6.3,
+    0.0,
+    0.0
+   ],
+   "total": 25.18
+  },
+  {
+   "name": "Josh Allen",
+   "sheet_name": "Josh Allen",
+   "round_points": [
+    30.22,
+    21.92,
+    0.0,
+    0.0
+   ],
+   "total": 52.14
+  },
+  {
+   "name": "George Kittle",
+   "sheet_name": "George Kittle",
+   "round_points": [
+    1.1,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 1.1
+  },
+  {
+   "name": "Zach Charbonnet",
+   "sheet_name": "Zach Charbonnet",
+   "round_points": [
+    0.0,
+    2.0,
+    0.0,
+    0.0
+   ],
+   "total": 2
+  },
+  {
+   "name": "Brian Thomas Jr.",
+   "sheet_name": "Brian Thomas",
+   "round_points": [
+    9.1,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 9.1
+  },
+  {
+   "name": "Jordan Love",
+   "sheet_name": "Jordan Love",
+   "round_points": [
+    33.02,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 33.02
+  },
+  {
+   "name": "Woody Marks",
+   "sheet_name": "Woody Marks",
+   "round_points": [
+    20.2,
+    2.6,
+    0.0,
+    0.0
+   ],
+   "total": 22.8
+  },
+  {
+   "name": "Cooper Kupp",
+   "sheet_name": "Cooper Kupp",
+   "round_points": [
+    0.0,
+    8.5,
+    null,
+    9.1
+   ],
+   "total": 17.6
+  },
+  {
+   "name": "Dallas Goedert",
+   "sheet_name": "Dallas Goedert",
+   "round_points": [
+    17.4,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 17.4
+  },
+  {
+   "name": "Keenan Allen",
+   "sheet_name": "Keenan Allen",
+   "round_points": [
+    4.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 4
+  },
+  {
+   "name": "Christian Watson",
+   "sheet_name": "Christian Watson",
+   "round_points": [
+    11.1,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 11.1
+  },
+  {
+   "name": "A.J. Brown",
+   "sheet_name": "AJB",
+   "round_points": [
+    4.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 4
+  },
+  {
+   "name": "Dalton Kincaid",
+   "sheet_name": "Dalton Kincaid",
+   "round_points": [
+    10.3,
+    17.3,
+    0.0,
+    0.0
+   ],
+   "total": 27.6
+  },
+  {
+   "name": "Jalen Hurts",
+   "sheet_name": "Jalen Hurts",
+   "round_points": [
+    12.12,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "total": 12.12
+  },
+  {
+   "name": "Dalton Schultz",
+   "sheet_name": "Dalton Schultz",
+   "round_points": [
+    2.7,
+    5.7,
+    0.0,
+    0.0
+   ],
+   "total": 8.4
+  },
+  {
+   "name": "Kenneth Walker III",
+   "sheet_name": "Ken Walker",
+   "round_points": [
+    0.0,
+    37.0,
+    19.1,
+    20.1
+   ],
+   "total": 76.2
+  },
+  {
+   "name": "Colby Parkinson",
+   "sheet_name": "Colby Parkinson",
+   "round_points": [
+    10.4,
+    7.1,
+    7.7,
+    0.0
+   ],
+   "total": 25.2
+  },
+  {
+   "name": "Courtland Sutton",
+   "sheet_name": "Courtland Sutton",
+   "round_points": [
+    0.0,
+    7.3,
+    9.2,
+    0.0
+   ],
+   "total": 16.5
+  }
+ ],
+ "entries": [
+  {
+   "owner": "Will",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "TreVeyon Henderson"
+    },
+    {
+     "slot": "RB",
+     "player": "Kenneth Walker III"
+    },
+    {
+     "slot": "WR",
+     "player": "Stefon Diggs"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "TE",
+     "player": "Colby Parkinson"
+    },
+    {
+     "slot": "FLEX",
+     "player": "RJ Harvey"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Parker Washington"
+    }
+   ],
+   "sheet_total": 387.66
+  },
+  {
+   "owner": "Paul",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "Travis Etienne"
+    },
+    {
+     "slot": "RB",
+     "player": "Kyren Williams"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "WR",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "TE",
+     "player": "George Kittle"
+    },
+    {
+     "slot": "FLEX",
+     "player": "TreVeyon Henderson"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Christian McCaffrey"
+    }
+   ],
+   "sheet_total": 376.06
+  },
+  {
+   "owner": "Mike V",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Josh Allen"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "James Cook"
+    },
+    {
+     "slot": "RB",
+     "player": "Kyren Williams"
+    },
+    {
+     "slot": "WR",
+     "player": "A.J. Brown"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "TE",
+     "player": "Dalton Kincaid"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Davante Adams"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Saquon Barkley"
+    }
+   ],
+   "sheet_total": 343.38
+  },
+  {
+   "owner": "Blood",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "Kyren Williams"
+    },
+    {
+     "slot": "RB",
+     "player": "TreVeyon Henderson"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "WR",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "TE",
+     "player": "Brenton Strange"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Courtland Sutton"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Zach Charbonnet"
+    }
+   ],
+   "sheet_total": 338.96
+  },
+  {
+   "owner": "Nate",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "James Cook"
+    },
+    {
+     "slot": "RB",
+     "player": "Kyren Williams"
+    },
+    {
+     "slot": "WR",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "WR",
+     "player": "Davante Adams"
+    },
+    {
+     "slot": "TE",
+     "player": "Hunter Henry"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Stefon Diggs"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Zach Charbonnet"
+    }
+   ],
+   "sheet_total": 330.46
+  },
+  {
+   "owner": "Sam",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "RB",
+     "player": "Saquon Barkley"
+    },
+    {
+     "slot": "RB",
+     "player": "James Cook"
+    },
+    {
+     "slot": "WR",
+     "player": "Nico Collins"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "TE",
+     "player": "Hunter Henry"
+    },
+    {
+     "slot": "FLEX",
+     "player": "TreVeyon Henderson"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Christian McCaffrey"
+    }
+   ],
+   "sheet_total": 320.26
+  },
+  {
+   "owner": "Trigger",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Trevor Lawrence"
+    },
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "RB",
+     "player": "Kyren Williams"
+    },
+    {
+     "slot": "RB",
+     "player": "Travis Etienne"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "WR",
+     "player": "Davante Adams"
+    },
+    {
+     "slot": "TE",
+     "player": "Brenton Strange"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Parker Washington"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Jakobi Meyers"
+    }
+   ],
+   "sheet_total": 291.32
+  },
+  {
+   "owner": "TJ",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Drake Maye"
+    },
+    {
+     "slot": "QB",
+     "player": "Brock Purdy"
+    },
+    {
+     "slot": "RB",
+     "player": "Christian McCaffrey"
+    },
+    {
+     "slot": "RB",
+     "player": "Travis Etienne"
+    },
+    {
+     "slot": "WR",
+     "player": "Brian Thomas Jr."
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "TE",
+     "player": "Hunter Henry"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Davante Adams"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Nico Collins"
+    }
+   ],
+   "sheet_total": 286.5
+  },
+  {
+   "owner": "Dangles",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "QB",
+     "player": "Trevor Lawrence"
+    },
+    {
+     "slot": "RB",
+     "player": "Saquon Barkley"
+    },
+    {
+     "slot": "RB",
+     "player": "RJ Harvey"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "WR",
+     "player": "Davante Adams"
+    },
+    {
+     "slot": "TE",
+     "player": "Brenton Strange"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Jakobi Meyers"
+    }
+   ],
+   "sheet_total": 272.52
+  },
+  {
+   "owner": "Nick",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Matthew Stafford"
+    },
+    {
+     "slot": "QB",
+     "player": "Josh Allen"
+    },
+    {
+     "slot": "RB",
+     "player": "Saquon Barkley"
+    },
+    {
+     "slot": "RB",
+     "player": "James Cook"
+    },
+    {
+     "slot": "WR",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "WR",
+     "player": "Nico Collins"
+    },
+    {
+     "slot": "TE",
+     "player": "George Kittle"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Stefon Diggs"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Travis Etienne"
+    }
+   ],
+   "sheet_total": 249.08
+  },
+  {
+   "owner": "James",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Jordan Love"
+    },
+    {
+     "slot": "QB",
+     "player": "Brock Purdy"
+    },
+    {
+     "slot": "RB",
+     "player": "Woody Marks"
+    },
+    {
+     "slot": "RB",
+     "player": "James Cook"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "WR",
+     "player": "Cooper Kupp"
+    },
+    {
+     "slot": "TE",
+     "player": "Dallas Goedert"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Keenan Allen"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Christian Watson"
+    }
+   ],
+   "sheet_total": 221.9
+  },
+  {
+   "owner": "Jay",
+   "roster": [
+    {
+     "slot": "QB",
+     "player": "Jalen Hurts"
+    },
+    {
+     "slot": "QB",
+     "player": "Trevor Lawrence"
+    },
+    {
+     "slot": "RB",
+     "player": "Saquon Barkley"
+    },
+    {
+     "slot": "RB",
+     "player": "Travis Etienne"
+    },
+    {
+     "slot": "WR",
+     "player": "Jaxon Smith-Njigba"
+    },
+    {
+     "slot": "WR",
+     "player": "Puka Nacua"
+    },
+    {
+     "slot": "TE",
+     "player": "Dalton Schultz"
+    },
+    {
+     "slot": "FLEX",
+     "player": "RJ Harvey"
+    },
+    {
+     "slot": "FLEX",
+     "player": "Nico Collins"
+    }
+   ],
+   "sheet_total": 215.2
+  }
+ ]
+}
