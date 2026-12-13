@@ -1,0 +1,80 @@
+# Playoff Fantasy
+
+A mobile-first website for an NFL playoff fantasy tournament. Each person picks one roster before the first playoff kickoff; it scores across every playoff game. Leagues are invite-only, and each league has a commissioner.
+
+Status: **build steps 1 (scoring engine) and 2 (database schema and row-level security) are done.** See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/scoring/` | Scoring engine (pure TypeScript): stat-line types, presets as data, scoring, ranking, nflverse row mapping. |
+| `supabase/migrations/` | Database schema, row-level security, server-side lock and validation, SQL scoring. |
+| `supabase/migrations/*_scoring_presets.sql` | **Generated** from `src/scoring/presets.ts`. Do not edit by hand. |
+| `supabase/tests/` | Database tests, plus `supabase-stub.sql`, a stand-in for Supabase auth used only by the tests. |
+| `fixtures/` | Last season's sheet (`last-season-fixture.json`), the matching nflverse rows, and the comparison report. |
+| `scripts/` | Fixture comparison, preset SQL generator, database test runner. |
+
+## Local setup
+
+Needs Node 22 or later. The database tests also need a local PostgreSQL 15 or later (`initdb`, `pg_ctl` and `psql`); no Supabase account is needed.
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run test:db
+```
+
+`npm test` runs the scoring tests; the database tests are skipped unless `DATABASE_URL` is set. `npm run test:db` starts a throwaway Postgres, loads the stub and every migration, runs `supabase/tests`, and removes it.
+
+To re-run the comparison with last season's sheet, download `stats_player_week_2025.csv` from the nflverse-data releases (`stats_player` tag), then run:
+
+```bash
+npm run compare -- path/to/stats_player_week_2025.csv
+```
+
+## How the pieces fit
+
+- **Leagues hold contests.** Entries, picks, the lock and the leaderboard belong to a contest. This season there is one format, `full_playoffs`. Its games are every postseason game of the season. Its player pool is the 14-team playoff field (the `playoff_field` table), which includes the two teams on a Wild Card bye. Rounds are derived from the contest's games, never hard-coded.
+- **The lock** is `contest_lock_at()`: the earlier of the commissioner's optional `lock_at` and the first scheduled kickoff of the contest's games. Triggers enforce it on the server for entries and picks, so the commissioner can lock early but never late.
+- **Rosters are private until the lock.** Row-level security shows you your own picks only. After the lock, every league member sees every roster. The commissioner sees entry names before the lock (to tick paid and remove entries) but not rosters.
+- **Paid** lives in `entry_payments`, which only the commissioner can read or write.
+- **Stats are global.** `stat_lines` holds raw stats per player, game and source (`espn`, `nflverse`, `manual`). `effective_stat_lines` picks the highest-authority source (manual, then nflverse, then ESPN), and ESPN lines are flagged provisional.
+- **Scoring presets are data** (`scoring_rules` and `scoring_derived_terms`). `score_stat_line()` in SQL mirrors `src/scoring/engine.ts`, and the tests check that they agree on every fixture line. To change a preset, edit `presets.ts` and generate a new migration:
+
+```bash
+npm run gen:presets -- supabase/migrations/<timestamp>_presets_update.sql
+```
+
+  Then update the test in `supabase/tests/db.test.ts` that compares the committed file.
+- **Leaderboard** is `contest_leaderboard(contest_id)`: rank (ties share), total, points per round, provisional flag, players alive. It takes about 40 ms for 500 entries in the tests.
+
+### Adding tables later
+
+Supabase grants every new table in `public` to `anon` and `authenticated` by default. Every migration that adds a table must enable row-level security on it and set its grants explicitly, as `20261213000000_init.sql` does.
+
+## Deployment
+
+Not yet set up (build steps 3-7). Taylor creates and owns the Supabase project, the hosting and any domain.
+
+## Yearly checklist (draft, to be completed with steps 6-7)
+
+1. **Early December: wake the Supabase project.** On the free plan a project pauses after a week without activity. In the Supabase dashboard, open the project and choose **Restore**, then wait for it to come back up. Do this well before the playoffs; a restore can take several minutes.
+2. Check that the ESPN scoreboard and summary endpoints still respond. They are unofficial and can change.
+3. Re-check both presets against the official FanDuel and DraftKings rules pages. If anything changed, update `presets.ts` and generate a new preset migration.
+4. Once the regular season ends, load the playoff field and the Wild Card schedule. Confirm each league's lock time equals the first Wild Card kickoff.
+5. Dress rehearsal on the final regular-season weekend (build step 7).
+
+## Data credits
+
+Player statistics and schedules come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). The app must show this credit.

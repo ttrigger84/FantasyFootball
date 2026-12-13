@@ -5,12 +5,16 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc",
-    "compare": "tsx scripts/compare-fixture.ts"
+    "compare": "tsx scripts/compare-fixture.ts",
+    "gen:presets": "tsx scripts/gen-preset-sql.ts",
+    "test:db": "bash scripts/test-db.sh"
   },
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
