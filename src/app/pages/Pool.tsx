@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BeforeLock, ContestTabs, pts, roundCell, roundShort, type ContestHeader, type RoundPoints } from "../contest";
+import { BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
 import { friendlyError, supabase } from "../supabase";
 
 interface Player { id: string; name: string; pos: string; team: string | null; picks: number; pct: number; out: boolean; rounds: RoundPoints; total: number }
@@ -36,6 +36,7 @@ export default function Pool() {
 
       {!data.locked ? <BeforeLock h={data} what="Who picked whom appears" /> : (
         <>
+          <StaleWarning h={data} />
           <input type="search" placeholder="Search players or team" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search players" />
           <div className="row between filters">
             <div className="chips" role="group" aria-label="Position">

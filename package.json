@@ -11,7 +11,8 @@
     "dev": "vite",
     "build": "tsc && vite build && cp dist/index.html dist/404.html",
     "preview": "vite preview",
-    "load:reference": "tsx scripts/load-reference.ts"
+    "load:reference": "tsx scripts/load-reference.ts",
+    "deploy:functions": "tsx scripts/deploy-functions.ts"
   },
   "author": "",
   "license": "ISC",

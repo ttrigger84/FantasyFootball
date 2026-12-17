@@ -38,6 +38,9 @@ export function friendlyError(e: { message?: string } | null | undefined): strin
     [/slot .* does not exist/i, () => "That roster slot isn't part of this contest. Reload the page and try again."],
     [/entry not found/i, () => "That entry doesn't exist any more. The commissioner may have removed it. Reload the page."],
     [/contest not found/i, () => "This contest doesn't exist, or you're not in its league."],
+    [/site admin only/i, () => "Only the site admin can do that."],
+    [/commissioner only/i, () => "Only the league's commissioner can do that."],
+    [/frozen once an entry exists/i, () => "Scoring and roster slots can't change once someone has entered. You can still rename the league or allow more entries per person."],
     [/failed to fetch|network|load failed/i, () => "Couldn't reach the server. Check your connection and try again."],
   ];
   for (const [re, say] of rules) {

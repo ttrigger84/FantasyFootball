@@ -11,6 +11,8 @@ import Picks from "./pages/Picks";
 import Leaderboard from "./pages/Leaderboard";
 import Entry from "./pages/Entry";
 import Pool from "./pages/Pool";
+import Manage from "./pages/Manage";
+import Admin from "./pages/Admin";
 import { SessionContext, supabase } from "./supabase";
 import "./styles.css";
 
@@ -60,6 +62,8 @@ function App() {
         <Route path="/" element={<RequireSession><Home /></RequireSession>} />
         <Route path="/new" element={<RequireSession><CreateLeague /></RequireSession>} />
         <Route path="/league/:id" element={<RequireSession><League /></RequireSession>} />
+        <Route path="/league/:id/manage" element={<RequireSession><Manage /></RequireSession>} />
+        <Route path="/admin" element={<RequireSession><Admin /></RequireSession>} />
         <Route path="/contest/:id" element={<RequireSession><Leaderboard /></RequireSession>} />
         <Route path="/contest/:id/players" element={<RequireSession><Pool /></RequireSession>} />
         <Route path="/contest/:id/picks" element={<RequireSession><Picks /></RequireSession>} />

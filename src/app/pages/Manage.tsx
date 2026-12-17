@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { appUrl, friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supabase, type SlotCounts } from "../supabase";
+
+interface EntryRow { id: string; name: string; owner: string | null; picked: number; paid: boolean; created_at: string }
+interface Screen {
+  league: { id: string; name: string; invite_code: string };
+  contest: { id: string; season: number; scoring_preset_id: string; max_entries_per_user: number; lock_at: string | null; locked: boolean; frozen: boolean; slots: Partial<SlotCounts> };
+  members: number;
+  entries: EntryRow[];
+}
+
+export default function Manage() {
+  const { id = "" } = useParams();
+  const [data, setData] = useState<Screen | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [preset, setPreset] = useState("fanduel");
+  const [slots, setSlots] = useState<SlotCounts>({ QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, DST: 0 });
+  const [maxEntries, setMaxEntries] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc("commissioner_screen", { p_league: id });
+    if (error) return setError(friendlyError(error));
+    const s = data as Screen;
+    setData(s);
+    setName(s.league.name);
+    setPreset(s.contest.scoring_preset_id);
+    setSlots({ QB: 0, RB: 0, WR: 0, TE: 0, FLEX: 0, DST: 0, ...s.contest.slots } as SlotCounts);
+    setMaxEntries(s.contest.max_entries_per_user);
+  }, [id]);
+  useEffect(() => void load(), [load]);
+
+  if (error && !data) return <main><Link to={`/league/${id}`}>← League</Link><p className="error">{error}</p></main>;
+  if (!data) return <main><p className="muted">Loading…</p></main>;
+
+  const { contest } = data;
+  const totalSlots = Object.values(slots).reduce((a, b) => a + b, 0);
+  const paid = data.entries.filter((e) => e.paid).length;
+  const inviteLink = appUrl(`join/${data.league.invite_code}`);
+  const needle = q.trim().toLowerCase();
+  const entries = data.entries.filter((e) => !needle || e.name.toLowerCase().includes(needle) || (e.owner ?? "").toLowerCase().includes(needle));
+
+  async function saveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (totalSlots === 0) return setError("A roster needs at least one slot.");
+    setBusy(true); setError(null); setNotice(null);
+    const { error } = await supabase.rpc("save_league_settings", {
+      p_league: id, p_name: name.trim(), p_preset: preset, p_slots: slots, p_max_entries: maxEntries,
+    });
+    setBusy(false);
+    if (error) return setError(friendlyError(error));
+    setNotice("Settings saved.");
+    void load();
+  }
+
+  async function setPaid(entry: EntryRow, value: boolean) {
+    setData((d) => d && { ...d, entries: d.entries.map((x) => (x.id === entry.id ? { ...x, paid: value } : x)) });
+    const { error } = await supabase.rpc("set_entry_paid", { p_entry: entry.id, p_paid: value });
+    if (error) { setError(friendlyError(error)); void load(); }
+  }
+
+  async function remove(entry: EntryRow) {
+    if (!confirm(`Remove "${entry.name}"${entry.owner ? ` (${entry.owner})` : ""}? Its picks will be deleted. This can't be undone.`)) return;
+    const { error } = await supabase.rpc("remove_entry", { p_entry: entry.id });
+    if (error) return setError(friendlyError(error));
+    setNotice(`Removed "${entry.name}".`);
+    void load();
+  }
+
+  async function share() {
+    try {
+      if (navigator.share) await navigator.share({ title: data!.league.name, text: `Join ${data!.league.name} on Playoff Fantasy`, url: inviteLink });
+      else { await navigator.clipboard.writeText(inviteLink); setNotice("Invite link copied."); }
+    } catch { /* share sheet dismissed */ }
+  }
+
+  return (
+    <main>
+      <Link to={`/league/${id}`}>← {data.league.name}</Link>
+      <h1>Manage league</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
+
+      <section className="card stack">
+        <div className="row between">
+          <h2>Entries ({data.entries.length})</h2>
+          <span className="muted small">{paid} of {data.entries.length} paid · {data.members} members</span>
+        </div>
+        {!contest.locked && <p className="small muted">Rosters stay private until the lock, so you see how many players each entry has picked, not who.</p>}
+        {data.entries.length > 8 && <input type="search" placeholder="Search entries or people" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search entries" />}
+        {data.entries.length === 0 ? <p className="muted">No entries yet.</p> : (
+          <ul className="list plain manage-entries">
+            {entries.map((e) => (
+              <li key={e.id}>
+                <label className="choice paid">
+                  <input type="checkbox" checked={e.paid} onChange={(x) => setPaid(e, x.target.checked)} aria-label={`${e.name} paid`} />
+                  <span className="who">
+                    <strong>{contest.locked ? <Link to={`/entry/${e.id}`}>{e.name}</Link> : e.name}</strong>
+                    <span className="small muted">{e.owner && e.owner !== e.name ? `${e.owner} · ` : ""}{e.picked} of {totalSlots} picked</span>
+                  </span>
+                </label>
+                <button className="link danger" onClick={() => remove(e)}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="small muted">Tick an entry once its owner has paid. Only you can see this.</p>
+      </section>
+
+      <section className="card stack">
+        <h2>Invite link</h2>
+        <input readOnly value={inviteLink} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+        <button className="primary" onClick={share}>Share invite link</button>
+      </section>
+
+      <form className="stack" onSubmit={saveSettings}>
+        <h2>Settings</h2>
+        {contest.frozen && (
+          <p className="notice small">Scoring and roster slots are locked because entries exist. You can still rename the league and allow more entries per person.</p>
+        )}
+        <label>
+          League name
+          <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <fieldset disabled={contest.frozen}>
+          <legend>Scoring</legend>
+          {SCORING_PRESETS.map((p) => (
+            <label key={p.id} className="choice">
+              <input type="radio" name="preset" value={p.id} checked={preset === p.id} onChange={() => setPreset(p.id)} />
+              <span><strong>{p.name}</strong> <span className="muted small">{p.blurb}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset disabled={contest.frozen}>
+          <legend>Roster ({totalSlots} players)</legend>
+          {SLOT_TYPES.map((s) => (
+            <label key={s} className="row between">
+              <span>{SLOT_LABELS[s]}</span>
+              <input className="count" type="number" min={0} max={10} inputMode="numeric" value={slots[s]}
+                onChange={(e) => setSlots({ ...slots, [s]: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })} />
+            </label>
+          ))}
+        </fieldset>
+        <label className="row between card">
+          <span>Entries per person</span>
+          <input className="count" type="number" min={contest.frozen ? contest.max_entries_per_user : 1} max={50} inputMode="numeric" value={maxEntries}
+            onChange={(e) => setMaxEntries(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+        </label>
+        <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save settings"}</button>
+      </form>
+    </main>
+  );
+}

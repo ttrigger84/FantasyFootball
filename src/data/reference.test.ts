@@ -102,11 +102,13 @@ describe("playoffFieldFromEspn", () => {
 });
 
 describe("referenceSql", () => {
-  it("is one transaction that ends by syncing the season's contests", () => {
-    const sql = referenceSql({ season: 2026, players: [], games: [] });
-    expect(sql.startsWith("begin;")).toBe(true);
-    expect(sql).toContain("select public.sync_full_playoff_contests(2026);");
-    expect(sql.trim().endsWith("commit;")).toBe(true);
+  it("calls load_reference with all 32 teams and only the parts given", () => {
+    const sql = referenceSql({ season: 2026, games: [] });
+    expect(sql.startsWith("select public.load_reference($json$")).toBe(true);
+    const payload = JSON.parse(sql.slice(sql.indexOf("$json$") + 6, sql.lastIndexOf("$json$")));
+    expect(payload.teams).toHaveLength(32);
+    expect(payload).toMatchObject({ season: 2026, games: [], retire_missing: true });
+    expect(payload.players).toBeUndefined();
   });
   it("quotes data safely", () => {
     const sql = referenceSql({ season: 2026, players: [{ id: "x", display_name: "Ja'Marr O'Neil", position: "WR", team: "CIN", espn_id: null, status: null }] });

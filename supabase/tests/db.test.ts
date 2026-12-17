@@ -558,6 +558,66 @@ d("database", () => {
     });
   });
 
+  describe("admin and commissioner screens", () => {
+    const SEASON = 2099;
+    let league: string, contest: string, code: string, bobEntry: string;
+    const one = async (uid: string, sql: string, params: unknown[] = []) => asUser(uid, async (q) => (await q(sql, params)).rows[0]?.r);
+
+    beforeAll(async () => {
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      ({ league, contest, code } = await createLeague(alice, SEASON));
+      await join(bob, code);
+    });
+
+    it("admin screen and stat corrections: site admin only", async () => {
+      await expect(one(bob, "select admin_screen($1) r", [SEASON])).rejects.toThrow(/site admin only/);
+      await expect(one(bob, "select admin_save_stat_line('BUF_QB1', $1, '{}', null) r", [`${SEASON}_19_BUF_DEN`])).rejects.toThrow(/site admin only/);
+      const a = await one(taylor, "select admin_screen($1) r", [SEASON]);
+      expect(a.field.map((f: { team: string }) => f.team)).toEqual(["NE", "BUF", "DEN", "SEA", "LA"]);
+      expect(a.games).toHaveLength(2);
+      const gid = `${SEASON}_19_BUF_DEN`;
+      await expect(one(taylor, "select admin_save_stat_line('BUF_QB1', $1, '{\"pass_yds\": \"lots\"}', null) r", [gid])).rejects.toThrow(/numbers/);
+      await one(taylor, "select admin_save_stat_line('BUF_QB1', $1, '{\"pass_yds\": 321, \"pass_td\": 3}', ' ESPN and nflverse both wrong ') r", [gid]);
+      const g = await one(taylor, "select admin_game_lines($1) r", [gid]);
+      const qb = g.players.find((p: { id: string }) => p.id === "BUF_QB1");
+      expect(qb).toMatchObject({ source: "manual", stats: { pass_yds: 321, pass_td: 3 }, note: "ESPN and nflverse both wrong" });
+      expect(g.players.some((p: { id: string }) => p.id === "DST_DEN")).toBe(true);
+      expect(g.players.some((p: { team: string }) => p.team === "SEA")).toBe(false);
+      expect((await one(taylor, "select admin_screen($1) r", [SEASON])).overrides[0]).toMatchObject({ player_id: "BUF_QB1", by: "Taylor" });
+      await one(taylor, "select admin_delete_stat_line('BUF_QB1', $1) r", [gid]);
+      expect((await db("select count(*)::int n from stat_lines where game_id = $1", [gid])).rows[0].n).toBe(0);
+    });
+
+    it("commissioner screen: settings until the first entry, then frozen (entry limit can still go up)", async () => {
+      await expect(one(bob, "select commissioner_screen($1) r", [league])).rejects.toThrow(/commissioner only/);
+      await one(alice, "select save_league_settings($1, 'Renamed', 'draftkings', '{\"QB\":1,\"DST\":0}', 1) r", [league]);
+      let c = await one(alice, "select commissioner_screen($1) r", [league]);
+      expect(c.league.name).toBe("Renamed");
+      expect(c.contest).toMatchObject({ scoring_preset_id: "draftkings", frozen: false, locked: false, slots: { QB: 1, DST: 0, RB: 2 } });
+      expect(c.members).toBe(2);
+      bobEntry = await newEntry(bob, contest, "Bob's");
+      await pick(bob, bobEntry, "QB", 0, "BUF_QB1");
+      await expect(one(alice, "select save_league_settings($1, 'Renamed', 'fanduel', '{\"QB\":1}', 1) r", [league])).rejects.toThrow(/frozen/);
+      await expect(one(alice, "select save_league_settings($1, 'Renamed', 'draftkings', '{\"QB\":2}', 1) r", [league])).rejects.toThrow(/frozen/);
+      await one(alice, "select save_league_settings($1, 'Renamed again', 'draftkings', '{\"QB\":1}', 3) r", [league]);
+      c = await one(alice, "select commissioner_screen($1) r", [league]);
+      expect(c.contest).toMatchObject({ frozen: true, max_entries_per_user: 3 });
+      // Picks count shows; which players does not.
+      expect(c.entries).toEqual([expect.objectContaining({ id: bobEntry, name: "Bob's", picked: 1, paid: false })]);
+      expect(JSON.stringify(c)).not.toContain("BUF_QB1");
+    });
+
+    it("paid and remove entry: commissioner only", async () => {
+      await expect(one(bob, "select set_entry_paid($1, true) r", [bobEntry])).rejects.toThrow(/row-level security/);
+      await one(alice, "select set_entry_paid($1, true) r", [bobEntry]);
+      expect((await one(alice, "select commissioner_screen($1) r", [league])).entries[0].paid).toBe(true);
+      expect((await db("select updated_by from entry_payments where entry_id = $1", [bobEntry])).rows[0].updated_by).toBe(alice);
+      await expect(one(bob, "select remove_entry($1) r", [bobEntry])).rejects.toThrow(/entry not found/);
+      await one(alice, "select remove_entry($1) r", [bobEntry]);
+      expect((await one(alice, "select commissioner_screen($1) r", [league])).entries).toEqual([]);
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;

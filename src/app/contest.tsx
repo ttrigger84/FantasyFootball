@@ -2,8 +2,10 @@
 import { NavLink } from "react-router-dom";
 
 export interface Round { week: number; game_type: string; round_number: number; first_kickoff: string; complete: boolean }
+export interface Feed { last_success_at: string | null; last_attempt_at: string | null; failing: boolean }
 export interface ContestHeader {
   server_now: string; lock_at: string | null; locked: boolean; entry_count: number | null; is_commissioner: boolean;
+  games_in_progress?: number; feeds?: Record<string, Feed>;
   contest: { id: string; name: string; season: number; league_id: string; league_name: string; scoring_preset_id: string; max_entries_per_user: number };
   rounds: Round[];
 }
@@ -44,6 +46,21 @@ export function BeforeLock({ h, what }: { h: ContestHeader; what: string }) {
     <p className="notice">
       {what} {h.lock_at ? <>when picks lock, <strong>{new Date(h.lock_at).toLocaleString(undefined, dateFmt)}</strong></> : "when picks lock at the first playoff kickoff"}.
       {" "}Until then, rosters are private. {n === 1 ? "1 entry" : `${n} entries`} so far.
+    </p>
+  );
+}
+
+/** While games are on, warn when live scores haven't updated for a while (the feed is down or slow). */
+export function StaleWarning({ h }: { h: ContestHeader }) {
+  if (!h.games_in_progress) return null;
+  const espn = h.feeds?.espn;
+  const last = espn?.last_success_at ? new Date(espn.last_success_at).getTime() : 0;
+  const stale = espn?.failing || new Date(h.server_now).getTime() - last > 6 * 60_000;
+  if (!stale) return null;
+  return (
+    <p className="notice warn" role="status">
+      Live scores may be out of date{last ? ` (last update ${new Date(last).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })})` : ""}.
+      {" "}The numbers shown are the last good ones; they'll catch up when the feed recovers.
     </p>
   );
 }

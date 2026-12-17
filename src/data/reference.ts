@@ -121,59 +121,26 @@ export interface ReferenceData {
   retireMissing?: boolean;
 }
 
+/** The argument for the database function load_reference(p jsonb). */
+export function referencePayload(d: ReferenceData) {
+  return {
+    season: d.season,
+    teams: TEAMS.map((t) => ({ abbr: t.abbr, name: t.name, espn_id: t.espnId })),
+    ...(d.players && { players: d.players }),
+    ...(d.games && { games: d.games }),
+    ...(d.seasonStats && { season_stats: d.seasonStats }),
+    retire_missing: d.retireMissing !== false,
+  };
+}
+
 /**
- * SQL that upserts the reference data in one transaction. Idempotent.
- * - Teams: all 32.
- * - Players: upserted; a skill player no longer on any roster keeps his row (old stat lines
- *   point at it) but loses his team, so he drops out of every player pool.
- * - Games: upserted; status becomes 'final' once nflverse has the score, and is otherwise left
- *   alone (the live ESPN job sets 'in_progress').
- * - Then every full-playoffs contest of the season picks up new playoff games and field teams.
+ * SQL that loads the reference data with load_reference() (see the stats-jobs migration), in one
+ * transaction. Idempotent: teams, players and games are upserted; a skill player no longer on any
+ * roster loses his team; a game becomes 'final' once nflverse has its score. It then attaches new
+ * playoff games and field teams to the season's full-playoffs contests.
  */
 export function referenceSql(d: ReferenceData): string {
-  const parts: string[] = ["begin;"];
-  parts.push(`insert into public.teams (abbr, name, espn_id)
-select abbr, name, "espnId" from jsonb_to_recordset(${jsonb(TEAMS)}) as t(abbr text, name text, "espnId" text)
-on conflict (abbr) do update set name = excluded.name, espn_id = excluded.espn_id;`);
-  if (d.players) {
-    parts.push(`create temp table _players on commit drop as
-select * from jsonb_to_recordset(${jsonb(d.players)}) as p(id text, display_name text, position text, team text, espn_id text, status text);
--- An ESPN id can move to a new nflverse row (rare); free it first so the unique key holds.
-update public.players pl set espn_id = null
-  from _players p where p.espn_id = pl.espn_id and p.id <> pl.id;
-insert into public.players (id, display_name, position, team, espn_id, status)
-select id, display_name, position, team, espn_id, status from _players
-on conflict (id) do update set display_name = excluded.display_name, position = excluded.position, team = excluded.team,
-  espn_id = excluded.espn_id, status = excluded.status, updated_at = now()
-where (players.display_name, players.position, players.team, players.espn_id, players.status)
-  is distinct from (excluded.display_name, excluded.position, excluded.team, excluded.espn_id, excluded.status);`);
-    if (d.retireMissing !== false) parts.push(`update public.players set team = null, status = 'CUT', updated_at = now()
-where position <> 'DST' and team is not null and id not in (select id from _players);`);
-  }
-  if (d.games) {
-    parts.push(`insert into public.games (id, season, season_type, week, game_type, kickoff, home_team, away_team, home_score, away_score, status, espn_event_id)
-select id, season, season_type, week, game_type, (kickoff_et::timestamp at time zone 'America/New_York'), home_team, away_team,
-  home_score, away_score, case when home_score is not null and away_score is not null then 'final' else 'scheduled' end, espn_event_id
-from jsonb_to_recordset(${jsonb(d.games)}) as g(id text, season int, season_type text, week int, game_type text, kickoff_et text,
-  home_team text, away_team text, home_score int, away_score int, espn_event_id text)
-on conflict (id) do update set season = excluded.season, season_type = excluded.season_type, week = excluded.week,
-  game_type = excluded.game_type, kickoff = excluded.kickoff, home_team = excluded.home_team, away_team = excluded.away_team,
-  home_score = coalesce(excluded.home_score, games.home_score), away_score = coalesce(excluded.away_score, games.away_score),
-  status = case when excluded.home_score is not null and excluded.away_score is not null then 'final' else games.status end,
-  espn_event_id = coalesce(excluded.espn_event_id, games.espn_event_id), updated_at = now()
-where (games.week, games.game_type, games.kickoff, games.home_team, games.away_team, games.home_score, games.away_score, games.espn_event_id)
-  is distinct from (excluded.week, excluded.game_type, excluded.kickoff, excluded.home_team, excluded.away_team,
-    coalesce(excluded.home_score, games.home_score), coalesce(excluded.away_score, games.away_score), coalesce(excluded.espn_event_id, games.espn_event_id));`);
-  }
-  if (d.seasonStats) {
-    parts.push(`delete from public.player_season_stats where season = ${Number(d.season)};
-insert into public.player_season_stats (season, player_id, preset_id, games, points)
-select s.season, s.player_id, s.preset_id, s.games, s.points
-from jsonb_to_recordset(${jsonb(d.seasonStats)}) as s(season int, player_id text, preset_id text, games int, points numeric)
-where exists (select 1 from public.players p where p.id = s.player_id);`);
-  }
-  parts.push(`select public.sync_full_playoff_contests(${Number(d.season)});`, "commit;");
-  return parts.join("\n\n");
+  return `select public.load_reference(${jsonb(referencePayload(d))});`;
 }
 
 /** SQL that sets a season's playoff field (replacing any earlier one) and attaches it to contests. */

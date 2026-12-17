@@ -17,3 +17,6 @@ Answers Taylor has given to open questions in `SPEC.md`, and choices made during
 | 2026-12-13 | Picks save automatically on every change (no Save button). An entry is created with the first pick, named after the person. |
 | 2026-12-13 | Playoff field: **filled automatically from ESPN standings** once every regular-season game is final (scheduled job, step 6), with a site-admin screen to check and correct it. |
 | 2026-12-13 | Taylor's profile is the site admin. |
+| 2026-12-17 | Stats jobs run **inside Supabase** (pg_cron calling an Edge Function, free plan) instead of GitHub's scheduled jobs: no keys to copy into GitHub, and runs start on time (GitHub's can start late). |
+| 2026-12-17 | Live scores poll ESPN every 2 minutes during games; official nflverse lines load at 5:20 and 9:20 a.m. Eastern and replace ESPN's. Team-defense lines come from nflverse's team stats file (checked: rebuilds all 570 final scores of 2025). |
+| 2026-12-17 | Commissioner screen added: paid checkbox, remove entry, settings, invite link. Before the lock it shows how many players each entry has picked, not which. |

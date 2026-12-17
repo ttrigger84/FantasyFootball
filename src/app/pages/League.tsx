@@ -115,6 +115,8 @@ export default function League() {
         </section>
       )}
 
+      {isCommissioner && <Link className="button wide" to={`/league/${league.id}/manage`}>Manage league: entries, paid, settings</Link>}
+
       {isCommissioner && (
         <section className="card stack">
           <h2>Invite players</h2>

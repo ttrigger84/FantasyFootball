@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { pts, roundCell, roundName, roundShort, type ContestHeader, type RoundPoints } from "../contest";
+import { pts, roundCell, roundName, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
 import { friendlyError, supabase } from "../supabase";
 
 interface Pick {
@@ -43,6 +43,7 @@ export default function Entry() {
         {entry.owner && entry.owner !== entry.name && <p className="muted">{entry.owner}</p>}
       </header>
 
+      <StaleWarning h={data} />
       <section className="card summary">
         <div><span className="muted small">Total</span><strong>{pts(entry.total)}</strong>{entry.provisional && <span className="live">LIVE</span>}</div>
         <div><span className="muted small">Rank</span><strong>{data.locked && entry.rank ? `${entry.rank} of ${data.entry_count}` : "–"}</strong></div>

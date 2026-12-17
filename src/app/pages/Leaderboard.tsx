@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BeforeLock, ContestTabs, pts, roundCell, roundShort, type ContestHeader, type RoundPoints } from "../contest";
+import { BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
 import { friendlyError, supabase } from "../supabase";
 
 interface Row {
@@ -88,6 +88,7 @@ export default function Leaderboard() {
             <span>{data.rows.length} entries{anyProvisional ? " · live scores are provisional until the official stats arrive" : ""}</span>
             {updated && <span>Updated {updated.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>}
           </p>
+          <StaleWarning h={data} />
           {error && <p className="error">{error} Showing the last scores we had.</p>}
           <ol className="board">
             {rows.slice(0, shown).map((r) => (

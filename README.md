@@ -2,7 +2,7 @@
 
 A mobile-first website for an NFL playoff fantasy tournament. Each person picks one roster before the first playoff kickoff; it scores across every playoff game. Leagues are invite-only, and each league has a commissioner.
 
-Status: **build steps 1-5 are done** (scoring engine; database and row-level security; sign-in and leagues; pick screen and lock; leaderboard, entry view and player pool). See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
+Status: **build steps 1-6 are done** (scoring engine; database and row-level security; sign-in and leagues; pick screen and lock; leaderboard, entry view and player pool; stats jobs, site admin and commissioner screens). Step 7 (dress rehearsal) is next. See `STEP1-REPORT.md` for how last season's sheet was checked against the scoring rules.
 
 ## Layout
 
@@ -13,7 +13,9 @@ Status: **build steps 1-5 are done** (scoring engine; database and row-level sec
 | `supabase/migrations/*_scoring_presets.sql` | **Generated** from `src/scoring/presets.ts`. Do not edit by hand. |
 | `supabase/tests/` | Database tests, plus `supabase-stub.sql`, a stand-in for Supabase auth used only by the tests. |
 | `fixtures/` | Last season's sheet (`last-season-fixture.json`), the matching nflverse rows, and the comparison report. |
-| `src/data/` | Reference data loader (pure part): the 32 teams, nflverse players/games/stats to rows, ESPN standings to playoff field. |
+| `src/data/` | Data parsing: the 32 teams, nflverse players/games/stats and ESPN standings, box scores and playoff schedule into database rows. |
+| `src/jobs/tasks.ts` | The scheduled jobs (live, postseason, nightly). |
+| `supabase/functions/jobs/` | The Edge Function that runs a job; deployed by `npm run deploy:functions`. |
 | `src/app/pages/` | Pages: sign-in, leagues, pick screen (`Picks`), leaderboard, entry view (`Entry`), player pool (`Pool`). |
 | `scripts/` | Fixture comparison, preset SQL generator, database test runner, reference data loader. |
 
@@ -57,6 +59,33 @@ It writes to `DATABASE_URL` if set, otherwise to the Supabase project through th
 
 The playoff field can also be set by a site admin with `set_playoff_field(season, field)`. It replaces the field and updates the player pool of every contest that hasn't locked.
 
+## Stats jobs
+
+Three jobs keep the stats current. They run inside Supabase on its free plan: `pg_cron` (the database's timer) calls the Edge Function `jobs`, which runs the code in `src/jobs/tasks.ts`.
+
+| Job | When | What |
+|---|---|---|
+| `live` | Every 2 minutes, but only while a game is on (from 10 minutes before kickoff until 30 minutes after ESPN calls it final) | ESPN box scores: game status, score, provisional stat lines for players and both defenses. Then, once every regular-season game is final, sets the playoff field from ESPN's standings (only if it isn't set yet). |
+| `postseason` | Hourly in January and February | ESPN's playoff schedule: adds Wild Card and later games (with kickoff times, so the lock is right) as soon as ESPN lists them. Also the playoff-field check. |
+| `nightly` | 5:20 and 9:20 a.m. Eastern, August to February | nflverse: players, schedule, season points, and the official stat lines for the last ten days of games, which replace ESPN's. |
+
+- Every run records success or failure in `feed_status`. The site admin screen shows it, and the results pages warn when live scores are more than 6 minutes old during a game. A failed run keeps the last good numbers.
+- The site admin can run any job now from the admin screen, fix the playoff field, and enter a stat correction (a `manual` line, which outranks both feeds).
+- ESPN and nflverse agree on almost everything (checked on all 13 games of the 2025 playoffs). Known differences, which the morning's official numbers settle: ESPN charges fumbles lost on kick and punt returns (nflverse doesn't), and ESPN's feed has no blocked kicks for team defenses.
+
+**Setup (once per Supabase project; already done for this one):**
+1. Apply the migrations (the schedule is `20261217000100_stats_schedule.sql`).
+2. Create two Vault secrets in the SQL editor: `select vault.create_secret('https://<ref>.supabase.co', 'project_url');` and `select vault.create_secret('<a long random string>', 'jobs_token');`.
+3. Set the same random string as the Edge Function secret `JOBS_TOKEN` (Dashboard: Edge Functions, Secrets).
+4. Deploy the function: `npm run deploy:functions` (needs `SUPABASE_ACCESS_TOKEN`).
+
+The function refuses any call without the token or a signed-in site admin. To check the timer: `select * from cron.job_run_details order by start_time desc limit 20;` and `select * from net._http_response order by created desc limit 20;`.
+
+## Screens for the commissioner and the site admin
+
+- **Manage league** (`/league/<id>/manage`, commissioner only): every entry with its owner and how many players it has picked (not which, until the lock), a paid checkbox, remove entry, the invite link, and settings. Scoring and roster slots freeze once the first entry exists; the entries-per-person limit can still go up.
+- **Site admin** (`/admin`, linked from the home page for the site admin): feed status and "run now" buttons, the playoff field (fills itself from ESPN, editable), and stat corrections by game and player.
+
 ## How the pieces fit
 
 - **Leagues hold contests.** Entries, picks, the lock and the leaderboard belong to a contest. This season there is one format, `full_playoffs`. Its games are every postseason game of the season. Its player pool is the 14-team playoff field (the `playoff_field` table), which includes the two teams on a Wild Card bye. Rounds are derived from the contest's games, never hard-coded.
@@ -96,8 +125,9 @@ Taylor creates and owns all accounts.
 1. **Early December: wake the Supabase project.** On the free plan a project pauses after a week without activity. In the Supabase dashboard, open the project and choose **Restore**, then wait for it to come back up. Do this well before the playoffs; a restore can take several minutes.
 2. Check that the ESPN scoreboard and summary endpoints still respond. They are unofficial and can change.
 3. Re-check both presets against the official FanDuel and DraftKings rules pages. If anything changed, update `presets.ts` and generate a new preset migration.
-4. Once the regular season ends, load the playoff field and the Wild Card schedule (`npm run load:reference -- --playoff-field-from-espn`). Confirm each league's lock time equals the first Wild Card kickoff, and that the pick screen shows 14 teams.
-5. Dress rehearsal on the final regular-season weekend (build step 7).
+4. Check the stats jobs are scheduled and healthy: the site admin screen shows both feeds, and `select * from cron.job;` lists `stats-live`, `stats-postseason` and `stats-nightly`. If the project was restored from a pause, run "Official stats" from the admin screen once.
+5. Once the regular season ends, the playoff field and the Wild Card schedule fill in by themselves (within the hour). Check the field on the admin screen, confirm each league's lock time equals the first Wild Card kickoff, and that the pick screen shows 14 teams.
+6. Dress rehearsal on the final regular-season weekend (build step 7).
 
 ## Data credits
 

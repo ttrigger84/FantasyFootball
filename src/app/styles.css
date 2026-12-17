@@ -127,3 +127,21 @@ table.roster { width: 100%; border-collapse: collapse; font-variant-numeric: tab
 .bar { width: 60px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; flex: 0 0 auto; }
 .bar span { display: block; height: 100%; background: var(--green-2); }
 select.narrow { flex: 0 0 auto; }
+
+/* ── Commissioner and admin ── */
+h3 { font-size: 1rem; margin: 4px 0; }
+.row.wrap { flex-wrap: wrap; }
+.notice.warn { background: #fff4e0; }
+.manage-entries li { gap: 10px; }
+label.choice.paid { flex: 1; min-width: 0; gap: 12px; }
+label.choice.paid input { width: 24px; height: 24px; }
+.field-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.stack.tight { gap: 6px; }
+label.seed { flex-direction: row; gap: 6px; font-weight: 400; }
+label.seed span { flex: 0 0 12px; }
+label.seed select { padding: 6px 4px; font-size: 0.8rem; width: 100%; min-width: 0; }
+label.seed { min-width: 0; }
+.stat-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.stat-grid label { flex-direction: row; font-weight: 400; }
+dd.feed-error { grid-column: 1 / -1; text-align: left; font-weight: 400; }
+@media (min-width: 560px) { .stat-grid { grid-template-columns: 1fr 1fr; column-gap: 18px; } }

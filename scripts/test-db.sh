@@ -15,4 +15,4 @@ trap cleanup EXIT
 export DATABASE_URL="postgresql://postgres@127.0.0.1:$PORT/postgres"
 psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f supabase/tests/supabase-stub.sql
 for f in supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$f"; done
-npx vitest run supabase/tests "$@"
+npx vitest run supabase/tests --no-file-parallelism "$@"

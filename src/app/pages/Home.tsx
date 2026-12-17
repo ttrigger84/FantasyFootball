@@ -12,6 +12,7 @@ export default function Home() {
   const [editingName, setEditingName] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     // Finish an invite that was interrupted by signing in.
@@ -22,6 +23,7 @@ export default function Home() {
     }
     supabase.from("leagues").select("id, name, commissioner_id").order("created_at", { ascending: false })
       .then(({ data, error }) => (error ? setError(friendlyError(error)) : setLeagues(data)));
+    supabase.rpc("is_site_admin").then(({ data }) => setIsAdmin(data === true));
     supabase.from("profiles").select("display_name").eq("id", session.user.id).single()
       .then(({ data }) => {
         setName(data?.display_name ?? "");
@@ -82,6 +84,7 @@ export default function Home() {
       </form>
 
       <Link className="button primary wide" to="/new">Start a new league</Link>
+      {isAdmin && <Link className="button wide" to="/admin">Site admin</Link>}
       {error && <p className="error">{error}</p>}
     </main>
   );
