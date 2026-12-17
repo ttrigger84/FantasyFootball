@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { contestTitle } from "../contest";
 import { appUrl, friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supabase, useSession } from "../supabase";
 
 interface Contest {
@@ -76,7 +77,7 @@ export default function League() {
 
       {contest && (
         <section className="card">
-          <h2>{contest.season} playoffs</h2>
+          <h2>{contestTitle(contest)}</h2>
           <p>
             {lockAt === undefined ? "…" : lockAt === null
               ? "Picks open. The lock time appears once the Wild Card schedule is out."

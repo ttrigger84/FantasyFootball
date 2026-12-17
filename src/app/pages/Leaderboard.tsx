@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
+import { contestTitle, BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
 import { friendlyError, supabase } from "../supabase";
 
 interface Row {
@@ -64,7 +64,7 @@ export default function Leaderboard() {
   return (
     <main>
       <Link to={`/league/${data.contest.league_id}`}>← {data.contest.league_name}</Link>
-      <h1>{data.contest.season} playoffs</h1>
+      <h1>{contestTitle(data.contest)}</h1>
       <ContestTabs contestId={id} />
 
       {!data.locked ? (

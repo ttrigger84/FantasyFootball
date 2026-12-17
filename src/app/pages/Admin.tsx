@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { friendlyError, supabase } from "../supabase";
 
 interface Feed { feed: string; last_attempt_at: string | null; last_success_at: string | null; last_error: string | null }
@@ -91,6 +91,7 @@ export default function Admin() {
         </div>
       </section>
 
+      <Rehearsal data={data} season={season} onError={setError} />
       <FieldEditor data={data} season={season} onSaved={(msg) => { setNotice(msg); void load(); }} onError={setError} />
       <Corrections data={data} onSaved={(msg) => { setNotice(msg); void load(); }} onError={setError} />
     </main>
@@ -277,5 +278,46 @@ function LineForm({ player, gameId, onDone, onError }: { player: GamePlayer; gam
         {player.manual && <button type="button" className="link danger" onClick={remove}>Remove correction</button>}
       </div>
     </form>
+  );
+}
+
+function Rehearsal({ data, season, onError }: { data: Screen; season: number; onError: (m: string) => void }) {
+  const navigate = useNavigate();
+  const now = Date.now();
+  // Weeks with regular-season games still to come.
+  const weeks = [...new Set(data.games.filter((g) => g.game_type === "REG" && new Date(g.kickoff).getTime() > now).map((g) => g.week))].sort((a, b) => a - b);
+  const [week, setWeek] = useState<number | "">("");
+  const [busy, setBusy] = useState(false);
+  const w = week === "" ? weeks[0] : week;
+  const upcoming = data.games.filter((g) => g.game_type === "REG" && g.week === w && new Date(g.kickoff).getTime() > now)
+    .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+  if (weeks.length === 0) return null;
+
+  async function create() {
+    setBusy(true);
+    const { data: id, error } = await supabase.rpc("create_rehearsal_league", { p_name: `Dress rehearsal: week ${w}`, p_season: season, p_week: w });
+    setBusy(false);
+    if (error) return onError(friendlyError(error));
+    navigate(`/league/${id}`);
+  }
+
+  return (
+    <section className="card stack">
+      <h2>Dress rehearsal</h2>
+      <p className="small muted">
+        Makes a test league whose contest covers the rest of a regular-season week, so picks, the lock, live scores and official stats can be tried for real.
+        You're its commissioner; share its invite link with testers. Delete it afterwards.
+      </p>
+      <select value={w} onChange={(e) => setWeek(Number(e.target.value))} aria-label="Week">
+        {weeks.map((x) => <option key={x} value={x}>Week {x}</option>)}
+      </select>
+      {upcoming.length > 0 && (
+        <p className="small">
+          {upcoming.length} games, from {new Date(upcoming[0].kickoff).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}.
+          {" "}Picks lock then.
+        </p>
+      )}
+      <button className="primary" disabled={busy} onClick={create}>{busy ? "Creating…" : `Create week ${w} rehearsal league`}</button>
+    </section>
   );
 }

@@ -12,6 +12,9 @@ export interface ContestHeader {
 /** Points per round, keyed by week number (as text, from JSON). */
 export type RoundPoints = Record<string, number>;
 
+/** "2026 playoffs" for the full-playoffs contest; otherwise the contest's own name (e.g. "Week 15 dress rehearsal"). */
+export const contestTitle = (c: { season: number; name: string }) => (c.name === "Playoffs" ? `${c.season} playoffs` : c.name);
+
 const ROUND_NAMES: Record<string, [string, string]> = {
   WC: ["Wild Card", "WC"], DIV: ["Divisional", "DIV"], CON: ["Conference", "CONF"], SB: ["Super Bowl", "SB"],
 };

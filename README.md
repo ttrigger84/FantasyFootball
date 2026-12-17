@@ -86,6 +86,18 @@ The function refuses any call without the token or a signed-in site admin. To ch
 - **Manage league** (`/league/<id>/manage`, commissioner only): every entry with its owner and how many players it has picked (not which, until the lock), a paid checkbox, remove entry, the invite link, and settings. Scoring and roster slots freeze once the first entry exists; the entries-per-person limit can still go up.
 - **Site admin** (`/admin`, linked from the home page for the site admin): feed status and "run now" buttons, the playoff field (fills itself from ESPN, editable), and stat corrections by game and player.
 
+## Dress rehearsal (build step 7)
+
+A **rehearsal league** covers the rest of one regular-season week, with the teams playing in it as the player pool. Everything else is the real thing: picks, the lock at the first included kickoff, live ESPN scores, the morning's official stats, leaderboard, entry view, player pool, commissioner and admin screens. The site admin creates one on the admin screen ("Dress rehearsal"); it uses `create_rehearsal_league()`.
+
+To check a contest's leaderboard against an independent calculation from the official nflverse files:
+
+```bash
+npm run verify:contest -- <contest id>
+```
+
+Rehearsal leagues are test data. Delete them when the rehearsal is over (the commissioner can delete the league, or in the SQL editor: `delete from leagues where id in (select league_id from contests where format = 'rehearsal');`).
+
 ## How the pieces fit
 
 - **Leagues hold contests.** Entries, picks, the lock and the leaderboard belong to a contest. This season there is one format, `full_playoffs`. Its games are every postseason game of the season. Its player pool is the 14-team playoff field (the `playoff_field` table), which includes the two teams on a Wild Card bye. Rounds are derived from the contest's games, never hard-coded.

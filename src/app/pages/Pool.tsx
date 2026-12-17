@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
+import { contestTitle, BeforeLock, ContestTabs, pts, roundCell, roundShort, StaleWarning, type ContestHeader, type RoundPoints } from "../contest";
 import { friendlyError, supabase } from "../supabase";
 
 interface Player { id: string; name: string; pos: string; team: string | null; picks: number; pct: number; out: boolean; rounds: RoundPoints; total: number }
@@ -31,7 +31,7 @@ export default function Pool() {
   return (
     <main>
       <Link to={`/league/${data.contest.league_id}`}>← {data.contest.league_name}</Link>
-      <h1>{data.contest.season} playoffs</h1>
+      <h1>{contestTitle(data.contest)}</h1>
       <ContestTabs contestId={id} />
 
       {!data.locked ? <BeforeLock h={data} what="Who picked whom appears" /> : (

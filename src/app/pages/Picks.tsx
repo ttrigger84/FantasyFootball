@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ContestTabs } from "../contest";
+import { contestTitle, ContestTabs } from "../contest";
 import { friendlyError, SCORING_PRESETS, supabase } from "../supabase";
 
 interface Slot { slot: string; count: number; eligible: string[] }
@@ -158,7 +158,7 @@ export default function Picks() {
   return (
     <main className="picks">
       <Link to={`/league/${data.contest.league_id}`}>← {data.contest.league_name}</Link>
-      <h1>{data.contest.season} playoffs</h1>
+      <h1>{contestTitle(data.contest)}</h1>
       <ContestTabs contestId={data.contest.id} />
 
       <LockBanner lockAt={lockAt} now={now} locked={locked} />
@@ -263,7 +263,7 @@ function useNow(offset: number): number {
 }
 
 function LockBanner({ lockAt, now, locked }: { lockAt: number | null; now: number; locked: boolean }) {
-  if (locked) return <p className="lock locked" role="status">🔒 Picks are locked. The playoffs have started.</p>;
+  if (locked) return <p className="lock locked" role="status">🔒 Picks are locked. The games have started.</p>;
   if (lockAt === null) return <p className="lock">Picks are open. The lock time appears once the Wild Card schedule is out.</p>;
   const left = Math.max(0, lockAt - now);
   const s = Math.floor(left / 1000);

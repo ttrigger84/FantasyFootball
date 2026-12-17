@@ -618,6 +618,30 @@ d("database", () => {
     });
   });
 
+  describe("dress rehearsal", () => {
+    it("site admin creates a league whose contest covers one regular-season week from a time on", async () => {
+      const SEASON = 2100;
+      await db(`insert into games (id, season, season_type, week, game_type, kickoff, home_team, away_team) values
+        ('R1', $1, 'REG', 15, 'REG', now() - interval '1 day', 'KC', 'NE'),
+        ('R2', $1, 'REG', 15, 'REG', now() + interval '2 days', 'BUF', 'DEN'),
+        ('R3', $1, 'REG', 15, 'REG', now() + interval '3 days', 'SEA', 'LA'),
+        ('R4', $1, 'REG', 16, 'REG', now() + interval '9 days', 'KC', 'BUF')`, [SEASON]);
+      await expect(asUser(bob, (q) => q("select create_rehearsal_league('x', $1, 15)", [SEASON]))).rejects.toThrow(/site admin only/);
+      await expect(asUser(taylor, (q) => q("select create_rehearsal_league('x', $1, 15, now() + interval '30 days')", [SEASON]))).rejects.toThrow(/no week 15 games/);
+      const league = (await asUser(taylor, (q) => q("select create_rehearsal_league('Rehearsal', $1, 15) id", [SEASON]))).rows[0].id;
+      const c = (await db("select id, name, format from contests where league_id = $1", [league])).rows[0];
+      expect(c).toMatchObject({ name: "Week 15 dress rehearsal", format: "rehearsal" });
+      expect((await db("select array_agg(game_id order by game_id) g from contest_games where contest_id = $1", [c.id])).rows[0].g).toEqual(["R2", "R3"]);
+      expect((await db("select array_agg(team order by team) t from contest_teams where contest_id = $1", [c.id])).rows[0].t).toEqual(["BUF", "DEN", "LA", "SEA"]);
+      expect((await db("select contest_lock_at($1) = (select kickoff from games where id = 'R2') same", [c.id])).rows[0].same).toBe(true);
+      await svc("select sync_full_playoff_contests($1)", [SEASON]); // leaves rehearsal contests alone
+      expect((await db("select count(*)::int n from contest_games where contest_id = $1", [c.id])).rows[0].n).toBe(2);
+      // The pick screen works for it: pool from the two games' teams only.
+      const s = await asUser(taylor, async (q) => (await q("select pick_screen($1) s", [c.id])).rows[0].s);
+      expect(new Set(s.pool.map((p: { team: string }) => p.team))).toEqual(new Set(["BUF", "DEN", "LA", "SEA"]));
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;
