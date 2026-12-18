@@ -8,7 +8,7 @@ interface Pick {
   out: boolean; rounds: RoundPoints; total: number; provisional: boolean;
 }
 interface Screen extends ContestHeader {
-  entry: { id: string; name: string; owner: string | null; mine: boolean; rank: number | null; total: number; provisional: boolean };
+  entry: { id: string; name: string; owner: string | null; mine: boolean; managed_for?: string | null; can_edit?: boolean; rank: number | null; total: number; provisional: boolean };
   slots: { slot: string; count: number }[];
   picks: Pick[];
 }
@@ -50,6 +50,9 @@ export default function Entry() {
         <div><span className="muted small">Still alive</span><strong>{alive} of {data.picks.length}</strong></div>
       </section>
 
+      {!data.locked && entry.managed_for && entry.can_edit && (
+        <p className="notice">You run this entry for {entry.managed_for}. Only you can see it until picks lock. <Link to={`/contest/${data.contest.id}/picks?entry=${entry.id}`}>Edit picks</Link></p>
+      )}
       {!data.locked && entry.mine && (
         <p className="notice">Only you can see this roster until picks lock. <Link to={`/contest/${data.contest.id}/picks?entry=${entry.id}`}>Edit picks</Link></p>
       )}

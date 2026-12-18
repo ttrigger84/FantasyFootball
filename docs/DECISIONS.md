@@ -21,3 +21,4 @@ Answers Taylor has given to open questions in `SPEC.md`, and choices made during
 | 2026-12-17 | Live scores poll ESPN every 2 minutes during games; official nflverse lines load at 5:20 and 9:20 a.m. Eastern and replace ESPN's. Team-defense lines come from nflverse's team stats file (checked: rebuilds all 570 final scores of 2025). |
 | 2026-12-17 | Commissioner screen added: paid checkbox, remove entry, settings, invite link. Before the lock it shows how many players each entry has picked, not which. |
 | 2026-12-18 | Site look: **Primetime** (charcoal, stadium-light amber, condensed capitals), chosen from seven options. The others stay in `styles.css` and can be previewed with `?theme=<name>`. |
+| 2026-12-18 | Commissioners can add entries for people without a Google account. The commissioner makes those picks; the person's name shows as owner; the entry limit applies per person, not to the commissioner. |

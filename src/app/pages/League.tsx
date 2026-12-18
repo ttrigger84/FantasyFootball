@@ -35,7 +35,7 @@ export default function League() {
         const { data: lock } = await supabase.rpc("contest_lock_at", { p_contest: contest.id });
         setLockAt(lock as string | null);
         const { data: mine } = await supabase.from("entries").select("id, name, picks(count)")
-          .eq("contest_id", contest.id).eq("user_id", session.user.id).order("created_at");
+          .eq("contest_id", contest.id).eq("user_id", session.user.id).is("managed_for", null).order("created_at");
         setMyEntries((mine ?? []).map((e) => ({ id: e.id as string, name: e.name as string, picked: (e.picks as { count: number }[])[0]?.count ?? 0 })));
       }
       const { data: m } = await supabase.from("league_members").select("user_id").eq("league_id", id);

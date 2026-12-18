@@ -6,7 +6,7 @@ import { friendlyError, SCORING_PRESETS, supabase } from "../supabase";
 interface Slot { slot: string; count: number; eligible: string[] }
 interface Player { id: string; name: string; pos: string; team: string | null; status?: string | null; games?: number | null; pts?: number | null }
 interface Pick { slot: string; slot_index: number; player_id: string }
-interface Entry { id: string; name: string; picks: Pick[] }
+interface Entry { id: string; name: string; managed_for?: string | null; picks: Pick[] }
 interface Game { id: string; week: number; game_type: string; kickoff: string; home: string; away: string; status: string }
 interface Team { abbr: string; name: string; seed: number | null; conference: string | null }
 interface Screen {
@@ -46,7 +46,9 @@ export default function Picks() {
   useEffect(() => void load(), [load]);
 
   // Which entry is shown: ?entry=<id>, ?entry=new, or by default your first entry.
-  const entryKey = params.get("entry") ?? data?.entries[0]?.id ?? NEW;
+  // Your own entries; entries you run for others as commissioner (managed_for) open only by link.
+  const own = (data?.entries ?? []).filter((e) => !e.managed_for);
+  const entryKey = params.get("entry") ?? own[0]?.id ?? NEW;
   const entry = data?.entries.find((e) => e.id === entryKey);
   const entryId = entry?.id ?? null;
   const defaultName = data ? defaultEntryName(data) : "";
@@ -88,7 +90,8 @@ export default function Picks() {
 
   const totalSlots = data.slots.reduce((a, s) => a + s.count, 0);
   const filled = [...picks.values()].length;
-  const canAddEntry = !locked && data.entries.length < data.contest.max_entries_per_user;
+  const canAddEntry = !locked && own.length < data.contest.max_entries_per_user;
+  const managedFor = entry?.managed_for ?? null;
   const preset = SCORING_PRESETS.find((p) => p.id === data.contest.scoring_preset_id)?.name ?? data.contest.scoring_preset_id;
 
   /** Save the whole roster (and name). Saves run one after another, in order. */
@@ -163,9 +166,14 @@ export default function Picks() {
 
       <LockBanner lockAt={lockAt} now={now} locked={locked} />
 
-      {(data.entries.length > 1 || data.contest.max_entries_per_user > 1) && (
+      {managedFor && (
+        <p className="notice">
+          You're making picks for <strong>{managedFor}</strong>, as commissioner. <Link to={`/league/${data.contest.league_id}/manage`}>Back to Manage league</Link>
+        </p>
+      )}
+      {!managedFor && (own.length > 1 || data.contest.max_entries_per_user > 1) && (
         <nav className="tabs" aria-label="Your entries">
-          {data.entries.map((e) => (
+          {own.map((e) => (
             <button key={e.id} className={e.id === entryId ? "tab active" : "tab"} onClick={() => setParams({ entry: e.id })}>{e.name}</button>
           ))}
           {!entryId && !locked && <button className="tab active">New entry</button>}
@@ -176,7 +184,7 @@ export default function Picks() {
       )}
 
       {locked && !entryId ? (
-        <p className="card">{data.entries.length ? "Choose one of your entries above." : "You didn't make an entry before the lock."}</p>
+        <p className="card">{own.length ? "Choose one of your entries above." : "You didn't make an entry before the lock."}</p>
       ) : (
         <section className="card stack">
           <label>
@@ -246,9 +254,10 @@ export default function Picks() {
 
 function defaultEntryName(d: Screen): string {
   const base = d.my_name?.trim() || "My entry";
-  if (d.contest.max_entries_per_user === 1 || d.entries.length === 0) return base;
-  const names = new Set(d.entries.map((e) => e.name));
-  for (let n = d.entries.length + 1; ; n++) if (!names.has(`${base} ${n}`)) return `${base} ${n}`;
+  const own = d.entries.filter((e) => !e.managed_for);
+  if (d.contest.max_entries_per_user === 1 || own.length === 0) return base;
+  const names = new Set(own.map((e) => e.name));
+  for (let n = own.length + 1; ; n++) if (!names.has(`${base} ${n}`)) return `${base} ${n}`;
 }
 
 /** Current time on the server's clock, ticking every second. */

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { appUrl, friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supabase, type SlotCounts } from "../supabase";
 
-interface EntryRow { id: string; name: string; owner: string | null; picked: number; paid: boolean; created_at: string }
+interface EntryRow { id: string; name: string; owner: string | null; managed: boolean; picked: number; paid: boolean; created_at: string }
 interface Screen {
   league: { id: string; name: string; invite_code: string };
   contest: { id: string; season: number; scoring_preset_id: string; max_entries_per_user: number; lock_at: string | null; locked: boolean; frozen: boolean; slots: Partial<SlotCounts> };
@@ -21,6 +21,9 @@ export default function Manage() {
   const [maxEntries, setMaxEntries] = useState(1);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
+  const [person, setPerson] = useState("");
+  const [entryName, setEntryName] = useState("");
+  const navigate = useNavigate();
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc("commissioner_screen", { p_league: id });
@@ -71,6 +74,14 @@ export default function Manage() {
     void load();
   }
 
+  async function addManaged(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null); setNotice(null);
+    const { data: entryId, error } = await supabase.rpc("create_managed_entry", { p_contest: contest.id, p_person: person.trim(), p_name: entryName.trim() || null });
+    if (error) return setError(friendlyError(error));
+    navigate(`/contest/${contest.id}/picks?entry=${entryId}`);
+  }
+
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: data!.league.name, text: `Join ${data!.league.name} on Playoff Fantasy`, url: inviteLink });
@@ -88,7 +99,7 @@ export default function Manage() {
       <section className="card stack">
         <div className="row between">
           <h2>Entries ({data.entries.length})</h2>
-          <span className="muted small">{paid} of {data.entries.length} paid · {data.members} members</span>
+          <span className="muted small">{paid} of {data.entries.length} paid · {data.members} {data.members === 1 ? "member" : "members"}</span>
         </div>
         {!contest.locked && <p className="small muted">Rosters stay private until the lock, so you see how many players each entry has picked, not who.</p>}
         {data.entries.length > 8 && <input type="search" placeholder="Search entries or people" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search entries" />}
@@ -100,7 +111,11 @@ export default function Manage() {
                   <input type="checkbox" checked={e.paid} onChange={(x) => setPaid(e, x.target.checked)} aria-label={`${e.name} paid`} />
                   <span className="who">
                     <strong>{contest.locked ? <Link to={`/entry/${e.id}`}>{e.name}</Link> : e.name}</strong>
-                    <span className="small muted">{e.owner && e.owner !== e.name ? `${e.owner} · ` : ""}{e.picked} of {totalSlots} picked</span>
+                    <span className="small muted">
+                      {e.owner && e.owner !== e.name ? `${e.owner} · ` : ""}{e.picked} of {totalSlots} picked
+                      {e.managed && <span className="tag">Run by you</span>}
+                    </span>
+                    {e.managed && !contest.locked && <Link className="small" to={`/contest/${contest.id}/picks?entry=${e.id}`}>Make picks</Link>}
                   </span>
                 </label>
                 <button className="link danger" onClick={() => remove(e)}>Remove</button>
@@ -110,6 +125,25 @@ export default function Manage() {
         )}
         <p className="small muted">Tick an entry once its owner has paid. Only you can see this.</p>
       </section>
+
+      {!contest.locked && (
+        <form className="card stack" onSubmit={addManaged}>
+          <h2>Add an entry for someone</h2>
+          <p className="small muted">
+            For someone without a Google account: you make their picks for them. Their name shows on the leaderboard;
+            the entry doesn't count against your own.
+          </p>
+          <label>
+            Their name
+            <input required maxLength={60} value={person} onChange={(e) => setPerson(e.target.value)} placeholder="e.g. Grandpa Joe" />
+          </label>
+          <label>
+            Entry name <span className="muted small">(optional)</span>
+            <input maxLength={60} value={entryName} onChange={(e) => setEntryName(e.target.value)} placeholder="Same as their name" />
+          </label>
+          <button className="primary">Add entry and make picks</button>
+        </form>
+      )}
 
       <section className="card stack">
         <h2>Invite link</h2>

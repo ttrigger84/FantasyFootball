@@ -642,6 +642,47 @@ d("database", () => {
     });
   });
 
+  describe("entries the commissioner runs for people without an account", () => {
+    const SEASON = 2101;
+    let contest: string, code: string;
+    beforeAll(async () => {
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      ({ contest, code } = await createLeague(alice, SEASON));
+      await join(bob, code);
+    });
+
+    it("only the commissioner can add one; it doesn't use up their own allowance; one per person", async () => {
+      await expect(asUser(bob, (q) => q("select create_managed_entry($1, 'Grandpa Joe')", [contest]))).rejects.toThrow(/commissioner only/);
+      await expect(asUser(bob, (q) => q("insert into entries (contest_id, user_id, name, managed_for) values ($1, auth.uid(), 'x', 'Grandpa')", [contest]))).rejects.toThrow(/commissioner only/);
+      await expect(asUser(alice, (q) => q("select create_managed_entry($1, '  ')", [contest]))).rejects.toThrow(/name the person/);
+      const own = await newEntry(alice, contest, "Alice's own");
+      const joe = (await asUser(alice, (q) => q("select create_managed_entry($1, 'Grandpa Joe') id", [contest]))).rows[0].id;
+      const sue = (await asUser(alice, (q) => q("select create_managed_entry($1, 'Aunt Sue', 'Sue''s Squad') id", [contest]))).rows[0].id;
+      await expect(asUser(alice, (q) => q("select create_managed_entry($1, 'grandpa joe')", [contest]))).rejects.toThrow(/entry limit reached/);
+      await expect(newEntry(alice, contest, "second own")).rejects.toThrow(/entry limit reached/);
+      // The commissioner makes the picks, under the usual rules.
+      await asUser(alice, (q) => q("select save_entry($1, $2, null, $3)", [contest, joe, JSON.stringify([{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }])]));
+      await expect(asUser(alice, (q) => q("select save_entry($1, $2, null, $3)", [contest, joe, JSON.stringify([{ slot: "QB", slot_index: 0, player_id: "KC_QB1" }])]))).rejects.toThrow(/player pool/);
+      // Private before the lock, like any entry.
+      expect((await asUser(bob, (q) => q("select * from entries where id = $1", [joe]))).rowCount).toBe(0);
+      const ps = await asUser(alice, async (q) => (await q("select pick_screen($1) s", [contest])).rows[0].s);
+      expect(ps.entries.map((e: { name: string; managed_for: string | null }) => [e.name, e.managed_for])).toEqual([["Alice's own", null], ["Grandpa Joe", "Grandpa Joe"], ["Sue's Squad", "Aunt Sue"]]);
+      const cs = await asUser(alice, async (q) => (await q("select commissioner_screen($1) r", [(await db("select league_id from contests where id = $1", [contest])).rows[0].league_id])).rows[0].r);
+      expect(cs.entries.map((e: { name: string; owner: string; managed: boolean }) => [e.name, e.owner, e.managed])).toEqual([
+        ["Alice's own", "Alice", false], ["Grandpa Joe", "Grandpa Joe", true], ["Sue's Squad", "Aunt Sue", true]]);
+      // The person's name shows as the owner; it is not "mine" for the commissioner.
+      await db("update games set kickoff = now() - interval '1 minute' where id = $1", [`${SEASON}_19_BUF_DEN`]);
+      const lb = await asUser(bob, async (q) => (await q("select leaderboard_screen($1) s", [contest])).rows[0].s);
+      expect(lb.rows.find((r: { entry_id: string }) => r.entry_id === sue)).toMatchObject({ owner: "Aunt Sue", mine: false });
+      const la = await asUser(alice, async (q) => (await q("select leaderboard_screen($1) s", [contest])).rows[0].s);
+      expect(la.rows.filter((r: { mine: boolean }) => r.mine).map((r: { entry_id: string }) => r.entry_id)).toEqual([own]);
+      const e = await asUser(alice, async (q) => (await q("select entry_screen($1) s", [joe])).rows[0].s);
+      expect(e.entry).toMatchObject({ owner: "Grandpa Joe", managed_for: "Grandpa Joe", mine: false, can_edit: true });
+      // Locked: no more changes, same as everyone.
+      await expect(asUser(alice, (q) => q("select save_entry($1, $2, null, '[]')", [contest, joe]))).rejects.toThrow(/locked/);
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;
