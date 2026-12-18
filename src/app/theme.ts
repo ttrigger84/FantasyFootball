@@ -1,5 +1,5 @@
 /** Site look. A theme is a block of colour/font tokens in styles.css, picked by <html data-theme>. */
-export const THEMES = ["field", "night", "broadcast", "clean"] as const;
+export const THEMES = ["field", "night", "midnight", "turf", "primetime", "broadcast", "clean"] as const;
 export type Theme = (typeof THEMES)[number];
 export const DEFAULT_THEME: Theme = "field";
 
