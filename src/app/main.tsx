@@ -1,7 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import CreateLeague from "./pages/CreateLeague";
 import Home from "./pages/Home";
 import Join from "./pages/Join";
@@ -15,6 +15,9 @@ import Manage from "./pages/Manage";
 import Admin from "./pages/Admin";
 import { SessionContext, supabase } from "./supabase";
 import "./styles.css";
+import { applyTheme } from "./theme";
+
+applyTheme();
 
 function RequireSession({ children }: { children: React.ReactNode }) {
   const session = useSessionState();
@@ -56,6 +59,11 @@ function LoginRoute() {
 function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}>
+      <header className="appbar">
+        <div className="appbar-inner">
+          <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true">PF</span>Playoff Fantasy</Link>
+        </div>
+      </header>
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
         <Route path="/join/:code" element={<Join />} />

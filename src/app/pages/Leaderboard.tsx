@@ -94,7 +94,7 @@ export default function Leaderboard() {
             {rows.slice(0, shown).map((r) => (
               <li key={r.entry_id} ref={r.mine && r === mine[0] ? mineRef : undefined} className={r.mine ? "mine" : ""}>
                 <Link to={`/entry/${r.entry_id}`}>
-                  <span className="rank">{(tied.get(r.rank) ?? 1) > 1 ? "T" : ""}{r.rank}</span>
+                  <span className={r.rank <= 3 ? `rank r${r.rank}` : "rank"}>{(tied.get(r.rank) ?? 1) > 1 ? "T" : ""}{r.rank}</span>
                   <span className="who">
                     <strong>{r.name}</strong>
                     {r.owner && r.owner !== r.name && <span className="small muted">{r.owner}</span>}
