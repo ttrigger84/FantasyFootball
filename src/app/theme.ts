@@ -1,7 +1,7 @@
 /** Site look. A theme is a block of colour/font tokens in styles.css, picked by <html data-theme>. */
 export const THEMES = ["field", "night", "midnight", "turf", "primetime", "broadcast", "clean"] as const;
 export type Theme = (typeof THEMES)[number];
-export const DEFAULT_THEME: Theme = "field";
+export const DEFAULT_THEME: Theme = "primetime"; // Taylor's choice, December 2026
 
 const KEY = "theme";
 const isTheme = (t: string | null): t is Theme => !!t && (THEMES as readonly string[]).includes(t);
@@ -16,5 +16,5 @@ export function applyTheme() {
   const theme = isTheme(t) ? t : DEFAULT_THEME;
   document.documentElement.dataset.theme = theme;
   const bar = getComputedStyle(document.documentElement).getPropertyValue("--header-bg").trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar || "#0d4a36");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bar || "#0a0a0a");
 }
