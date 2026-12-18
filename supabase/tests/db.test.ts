@@ -248,7 +248,10 @@ d("database", () => {
       const early = await createLeague(alice, SEASON_EARLY);
       const e = await newEntry(alice, early.contest, "Early");
       await asUser(alice, (q) => q("update contests set lock_at = now() - interval '1 minute' where id = $1", [early.contest]));
-      await expect(pick(alice, e, "QB", 0, "BUF_QB1")).rejects.toThrow(/locked/);
+      await expect(pick(alice, e, "QB", 0, "BUF_QB1")).rejects.toThrow(/game has started/);
+      // An early lock closes the whole contest: no new entries either.
+      expect((await asUser(alice, (q) => q("select contest_is_closed($1) c", [early.contest]))).rows[0].c).toBe(true);
+      await expect(asUser(alice, (q) => q("update entries set name = 'x' where id = $1", [e]))).rejects.toThrow(/contest is locked/);
     });
 
     it("the commissioner cannot push the lock past the first kickoff", async () => {
@@ -277,30 +280,46 @@ d("database", () => {
       await db("update games set kickoff = now() - interval '1 hour' where id = $1", [`${SEASON}_19_BUF_DEN`]);
     });
 
-    it("locks entries and picks for users", async () => {
-      await expect(pick(bob, bobEntry, "RB", 1, "SEA_RB1")).rejects.toThrow(/locked/);
-      await expect(asUser(bob, (q) => q("update picks set player_id = 'SEA_QB1' where entry_id = $1", [bobEntry]))).rejects.toThrow(/locked/);
-      await expect(asUser(bob, (q) => q("delete from picks where entry_id = $1", [bobEntry]))).rejects.toThrow(/locked/);
-      await expect(asUser(bob, (q) => q("update entries set name = 'new' where id = $1", [bobEntry]))).rejects.toThrow(/locked/);
-      await expect(asUser(bob, (q) => q("delete from entries where id = $1", [bobEntry]))).rejects.toThrow(/locked/);
-      await expect(newEntry(bob, contest, "late")).rejects.toThrow(/locked|limit/);
-      expect((await asUser(bob, (q) => q("select contest_is_locked($1) l", [contest]))).rows[0].l).toBe(true);
+    it("player by player: locked players stay put, players still to play can change", async () => {
+      // The Wild Card game (BUF, DEN) has kicked off; LA and SEA play later; NE has no game yet.
+      expect((await asUser(bob, (q) => q("select contest_is_locked($1) l, contest_is_closed($1) c", [contest]))).rows[0]).toEqual({ l: true, c: false });
+      await pick(bob, bobEntry, "RB", 1, "SEA_RB1");
+      await asUser(bob, (q) => q("delete from picks where entry_id = $1 and player_id = 'SEA_RB1'", [bobEntry]));
+      await expect(asUser(bob, (q) => q("update picks set player_id = 'SEA_QB1' where entry_id = $1 and slot = 'QB'", [bobEntry]))).rejects.toThrow(/BUF QB1 is locked/);
+      await expect(asUser(bob, (q) => q("delete from picks where entry_id = $1 and player_id = 'BUF_QB1'", [bobEntry]))).rejects.toThrow(/locked/);
+      await expect(pick(bob, bobEntry, "QB", 1, "DEN_QB2")).rejects.toThrow(/DEN QB2 can't be picked: that game has started/);
+      await asUser(bob, (q) => q("update entries set name = 'Bob' where id = $1", [bobEntry])); // renaming is fine until the contest closes
+      await expect(asUser(bob, (q) => q("delete from entries where id = $1", [bobEntry]))).rejects.toThrow(/entry has started/);
     });
 
+    it("late entries: allowed until every team has locked, with players still to play only", async () => {
+      await svc("update contests set max_entries_per_user = 2 where id = $1", [contest]);
+      const late = await newEntry(bob, contest, "Bob late");
+      await pick(bob, late, "WR", 0, "SEA_WR1");
+      await pick(bob, late, "QB", 0, "NE_QB1"); // bye team: no game yet
+      await expect(pick(bob, late, "WR", 1, "BUF_WR1")).rejects.toThrow(/game has started/);
+      await asUser(bob, (q) => q("delete from entries where id = $1", [late])); // nothing in it is locked yet
+    });
 
-    it("all rosters become visible to league members, not to outsiders", async () => {
-      expect((await asUser(alice, (q) => q("select * from picks where entry_id = $1", [bobEntry]))).rowCount).toBe(2);
+    it("league members see every entry, and each lineup's locked players; the rest stay hidden", async () => {
+      expect((await asUser(alice, (q) => q("select player_id from picks where entry_id = $1", [bobEntry]))).rows.map((r) => r.player_id)).toEqual(["BUF_QB1"]);
+      expect((await asUser(bob, (q) => q("select count(*)::int n from picks where entry_id = $1", [bobEntry]))).rows[0].n).toBe(2); // own: all
       expect((await asUser(carol, (q) => q("select * from picks where entry_id = $1", [bobEntry]))).rowCount).toBe(0);
       expect((await asUser(bob, (q) => q("select name from entries where contest_id = $1 order by name", [contest]))).rows.map((r) => r.name)).toEqual(["Alice", "Bob"]);
+      const hidden = (await asUser(alice, (q) => q("select entry_hidden_slots($1) h", [bobEntry]))).rows[0].h;
+      expect(hidden).toEqual([{ slot: "RB", slot_index: 0 }]);
+      expect((await asUser(carol, (q) => q("select entry_hidden_slots($1) h", [bobEntry]))).rows[0].h).toEqual([]);
+      // The Divisional game kicks off: LA's player shows too.
+      await db("update games set kickoff = now() - interval '1 minute' where id = $1", [`${SEASON}_20_LA_SEA`]);
+      expect((await asUser(alice, (q) => q("select * from picks where entry_id = $1", [bobEntry]))).rowCount).toBe(2);
     });
 
     it("the commissioner can still remove an entry", async () => {
-      // Setup as the service role, which bypasses the lock (as a scheduled job could).
       await svc("update contests set max_entries_per_user = 2 where id = $1", [contest]);
       const extra = (await svc("insert into entries (contest_id, user_id, name) values ($1, $2, 'Removable') returning id", [contest, bob])).rows[0].id;
-      await svc("insert into picks (entry_id, slot, slot_index, player_id) values ($1, 'QB', 0, 'SEA_QB1')", [extra]);
-      // Bob cannot delete it after the lock; the commissioner can, and its picks go with it.
-      await expect(asUser(bob, (q) => q("delete from entries where id = $1", [extra]))).rejects.toThrow(/locked/);
+      await svc("insert into picks (entry_id, slot, slot_index, player_id) values ($1, 'QB', 0, 'BUF_QB2')", [extra]);
+      // Bob cannot delete it once a player in it has played; the commissioner can, and its picks go with it.
+      await expect(asUser(bob, (q) => q("delete from entries where id = $1", [extra]))).rejects.toThrow(/entry has started/);
       const del = await asUser(alice, (q) => q("delete from entries where id = $1", [extra]));
       expect(del.rowCount).toBe(1);
       expect((await db("select count(*)::int n from picks where entry_id = $1", [extra])).rows[0].n).toBe(0);
@@ -458,14 +477,26 @@ d("database", () => {
       expect((await asUser(bob, (q) => q("select count(*)::int n from entries where contest_id = $1", [contest]))).rows[0].n).toBe(1);
     });
 
-    it("after the lock: save_entry and delete_entry are refused, rosters stay as they were", async () => {
+    it("after the first kickoff: locked picks stay, the rest can change; once closed, nothing can", async () => {
       const e = (await asUser(bob, (q) => q("select id from entries where contest_id = $1 and user_id = auth.uid()", [contest]))).rows[0].id;
       await db("update games set kickoff = now() - interval '1 minute' where id = $1", [`${SEASON}_19_BUF_DEN`]);
-      await expect(save(bob, e, "late", [])).rejects.toThrow(/contest is locked/);
+      await expect(save(bob, e, "late", [])).rejects.toThrow(/BUF QB1 is locked/);
+      await expect(save(bob, e, null, [{ slot: "QB", slot_index: 1, player_id: "BUF_QB1" }, { slot: "TE", slot_index: 0, player_id: "SEA_TE1" }, { slot: "FLEX", slot_index: 0, player_id: "LA_WR1" }]))
+        .rejects.toThrow(/BUF QB1 is locked/); // can't move a locked player either
+      await expect(save(bob, e, null, [{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }, { slot: "QB", slot_index: 1, player_id: "DEN_QB1" }])).rejects.toThrow(/DEN QB1 can't be picked/);
+      // Keep BUF QB1, drop LA WR1, add SEA WR1: fine.
+      await save(bob, e, "Renamed late", [{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }, { slot: "TE", slot_index: 0, player_id: "SEA_TE1" }, { slot: "WR", slot_index: 0, player_id: "SEA_WR1" }]);
+      expect((await asUser(bob, (q) => q("select player_id from picks where entry_id = $1 order by player_id", [e]))).rows.map((r) => r.player_id)).toEqual(["BUF_QB1", "SEA_TE1", "SEA_WR1"]);
+      await expect(asUser(bob, (q) => q("select delete_entry($1)", [e]))).rejects.toThrow(/entry has started/);
+      const s = await screen(bob);
+      expect([s.locked, s.closed]).toEqual([true, false]);
+      expect(s.entries[0].picks.find((p: { player_id: string }) => p.player_id === "BUF_QB1").locked).toBe(true);
+      expect(s.teams.find((t: { abbr: string }) => t.abbr === "NE").lock_at).toBeNull(); // bye, no game yet
+      // Every team locked: closed.
+      await asUser(alice, (q) => q("update contests set lock_at = now() - interval '1 second' where id = $1", [contest]));
+      await expect(save(bob, e, "later", null)).rejects.toThrow(/contest is locked/);
       await expect(save(bob, null, "late", [])).rejects.toThrow(/contest is locked/);
-      await expect(asUser(bob, (q) => q("select delete_entry($1)", [e]))).rejects.toThrow(/locked/);
-      expect((await asUser(bob, (q) => q("select count(*)::int n from picks where entry_id = $1", [e]))).rows[0].n).toBe(3);
-      expect((await screen(bob)).locked).toBe(true);
+      expect((await screen(bob)).closed).toBe(true);
     });
   });
 
@@ -552,8 +583,9 @@ d("database", () => {
 
       const pool = await call(alice, "pool_screen", contest);
       expect(pool.players.map((p: { id: string; picks: number; pct: number; total: number }) => [p.id, p.picks, Number(p.pct), Number(p.total)])).toEqual([
-        ["BUF_QB1", 2, 100, 23], ["DEN_QB1", 1, 50, 4], ["SEA_QB1", 1, 50, 0],
+        ["BUF_QB1", 2, 100, 23], ["DEN_QB1", 1, 50, 4], // SEA QB1 hasn't played: not shown yet
       ]);
+      expect((await call(alice, "entry_screen", bobEntry)).hidden).toEqual([{ slot: "QB", slot_index: 1 }]);
       await expect(call(carol, "pool_screen", contest)).rejects.toThrow(/contest not found/);
     });
   });
@@ -680,6 +712,31 @@ d("database", () => {
       expect(e.entry).toMatchObject({ owner: "Grandpa Joe", managed_for: "Grandpa Joe", mine: false, can_edit: true });
       // Locked: no more changes, same as everyone.
       await expect(asUser(alice, (q) => q("select save_entry($1, $2, null, '[]')", [contest, joe]))).rejects.toThrow(/locked/);
+    });
+  });
+
+  describe("handing a managed entry over", () => {
+    it("the commissioner gives it to the league member it was for, picks and all", async () => {
+      const SEASON = 2102;
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      const { contest, code } = await createLeague(alice, SEASON);
+      const gramps = (await asUser(alice, (q) => q("select create_managed_entry($1, 'Bob Senior') id", [contest]))).rows[0].id;
+      await asUser(alice, (q) => q("select save_entry($1, $2, null, $3)", [contest, gramps, JSON.stringify([{ slot: "QB", slot_index: 0, player_id: "BUF_QB1" }])]));
+      await expect(asUser(alice, (q) => q("select hand_over_entry($1, $2)", [gramps, bob]))).rejects.toThrow(/not a member/);
+      await join(bob, code);
+      await expect(asUser(bob, (q) => q("select hand_over_entry($1, $2)", [gramps, bob]))).rejects.toThrow(/entry not found/);
+      const own = await newEntry(alice, contest, "Alice's");
+      await expect(asUser(alice, (q) => q("select hand_over_entry($1, $2)", [own, bob]))).rejects.toThrow(/only entries you run/);
+      // Bob already has his one entry: refused, then fine once he has room.
+      const bobs = await newEntry(bob, contest, "Bob's");
+      await expect(asUser(alice, (q) => q("select hand_over_entry($1, $2)", [gramps, bob]))).rejects.toThrow(/entry limit reached/);
+      await asUser(bob, (q) => q("select delete_entry($1)", [bobs]));
+      await asUser(alice, (q) => q("select hand_over_entry($1, $2)", [gramps, bob]));
+      expect((await db("select user_id, managed_for, name from entries where id = $1", [gramps])).rows[0]).toEqual({ user_id: bob, managed_for: null, name: "Bob Senior" });
+      expect((await asUser(bob, (q) => q("select player_id from picks where entry_id = $1", [gramps]))).rows.map((r) => r.player_id)).toEqual(["BUF_QB1"]);
+      expect((await asUser(alice, (q) => q("select * from picks where entry_id = $1", [gramps]))).rowCount).toBe(0); // private again until kickoff
+      // Ownership changes only this way.
+      await expect(svc("update entries set user_id = $1 where id = $2", [alice, gramps])).rejects.toThrow(/cannot move/);
     });
   });
 

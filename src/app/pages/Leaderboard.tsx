@@ -89,6 +89,9 @@ export default function Leaderboard() {
             {updated && <span>Updated {updated.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span>}
           </p>
           <StaleWarning h={data} />
+          {data.rounds.some((r) => !r.complete) && (
+            <p className="small muted">Lineups fill in as games kick off: players still to play stay hidden until their game starts.</p>
+          )}
           {error && <p className="error">{error} Showing the last scores we had.</p>}
           <ol className="board">
             {rows.slice(0, shown).map((r) => (

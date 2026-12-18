@@ -8,7 +8,8 @@ interface Pick {
   out: boolean; rounds: RoundPoints; total: number; provisional: boolean;
 }
 interface Screen extends ContestHeader {
-  entry: { id: string; name: string; owner: string | null; mine: boolean; managed_for?: string | null; can_edit?: boolean; rank: number | null; total: number; provisional: boolean };
+  entry: { id: string; name: string; owner: string | null; mine: boolean; managed_for?: string | null; can_edit?: boolean; rank: number | null; total: number; provisional: boolean; alive?: number | null; picked?: number | null };
+  hidden?: { slot: string; slot_index: number }[];
   slots: { slot: string; count: number }[];
   picks: Pick[];
 }
@@ -31,9 +32,12 @@ export default function Entry() {
 
   const { entry, rounds } = data;
   const bySlot = new Map(data.picks.map((p) => [`${p.slot}:${p.slot_index}`, p]));
-  const rows = data.slots.flatMap((s) => Array.from({ length: s.count }, (_, i) => ({ slot: s.slot, pick: bySlot.get(`${s.slot}:${i}`) })));
+  const hidden = new Set((data.hidden ?? []).map((h) => `${h.slot}:${h.slot_index}`));
+  const rows = data.slots.flatMap((s) => Array.from({ length: s.count }, (_, i) => ({
+    slot: s.slot, pick: bySlot.get(`${s.slot}:${i}`), hidden: hidden.has(`${s.slot}:${i}`) })));
   const roundTotal = (week: number) => data.picks.reduce((a, p) => a + Number(p.rounds[String(week)] ?? 0), 0);
-  const alive = data.picks.filter((p) => !p.out).length;
+  const alive = entry.alive ?? data.picks.filter((p) => !p.out).length;
+  const picked = entry.picked ?? data.picks.length;
 
   return (
     <main>
@@ -47,7 +51,7 @@ export default function Entry() {
       <section className="card summary">
         <div><span className="muted small">Total</span><strong>{pts(entry.total)}</strong>{entry.provisional && <span className="live">LIVE</span>}</div>
         <div><span className="muted small">Rank</span><strong>{data.locked && entry.rank ? `${entry.rank} of ${data.entry_count}` : "–"}</strong></div>
-        <div><span className="muted small">Still alive</span><strong>{alive} of {data.picks.length}</strong></div>
+        <div><span className="muted small">Still alive</span><strong>{alive} of {picked}</strong></div>
       </section>
 
       {!data.locked && entry.managed_for && entry.can_edit && (
@@ -67,7 +71,7 @@ export default function Entry() {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ slot, pick }, i) => (
+            {rows.map(({ slot, pick, hidden }, i) => (
               <tr key={i} className={pick?.out ? "out" : ""}>
                 <td className="left">
                   <span className="slot-tag">{SLOT_NAME[slot] ?? slot}</span>
@@ -76,7 +80,7 @@ export default function Entry() {
                       <strong>{pick.name}</strong>
                       <span className="small muted">{pick.pos} · {pick.team ?? "–"}{pick.out && <span className="out-tag">Out</span>}</span>
                     </span>
-                  ) : <span className="muted">Empty</span>}
+                  ) : hidden ? <span className="muted small">Hidden until their game starts</span> : <span className="muted">Empty</span>}
                 </td>
                 {rounds.map((r) => <td key={r.week}>{pick ? roundCell(pick.rounds, r) : ""}</td>)}
                 <td className="strong">{pick ? pts(pick.total) : ""}</td>

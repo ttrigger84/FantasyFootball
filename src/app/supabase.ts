@@ -30,8 +30,13 @@ export function friendlyError(e: { message?: string } | null | undefined): strin
   const m = e?.message ?? "Something went wrong.";
   const rules: [RegExp, (x: RegExpMatchArray) => string][] = [
     [/invite code not found/i, () => "That invite code doesn't match any league. Check the link and try again."],
-    [/contest is locked/i, () => "Picks are locked: the first playoff game has kicked off. Your entry stays as it was last saved."],
+    [/contest is locked/i, () => "Every game has started, so lineups are final. Your entry stays as it was last saved."],
     [/entry limit reached \((\d+) per person\)/i, (x) => `You already have the most entries allowed here (${x[1]} per person).`],
+    [/^(.+) is locked: that game has started/i, (x) => `${x[1]} is locked: that game has started, so they stay in this lineup.`],
+    [/^(.+) can't be picked: that game has started/i, (x) => `${x[1]} can't be picked any more: that game has started.`],
+    [/entry has started/i, () => "This entry can't be deleted: some of its players have already played."],
+    [/only entries you run/i, () => "Only entries you run for someone can be handed over."],
+    [/not a member of this league/i, () => "That person isn't a member of this league."],
     [/^(.+) is already on this entry/i, (x) => `${x[1]} is already on this entry. Each player can be picked once per entry.`],
     [/^(.+) is not in this contest's player pool/i, (x) => `${x[1]} isn't in this contest's player pool: that team isn't in the playoff field.`],
     [/a (\w+) cannot fill a (\w+) slot/i, (x) => `A ${x[1]} can't go in a ${x[2]} slot.`],

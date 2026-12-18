@@ -4,7 +4,7 @@ import { contestTitle, BeforeLock, ContestTabs, pts, roundCell, roundShort, Stal
 import { friendlyError, supabase } from "../supabase";
 
 interface Player { id: string; name: string; pos: string; team: string | null; picks: number; pct: number; out: boolean; rounds: RoundPoints; total: number }
-interface Screen extends ContestHeader { players: Player[] }
+interface Screen extends ContestHeader { players: Player[]; closed?: boolean }
 
 export default function Pool() {
   const { id = "" } = useParams();
@@ -47,7 +47,7 @@ export default function Pool() {
               <option value="points">Most points</option>
             </select>
           </div>
-          <p className="small muted">{list.length} players picked across {data.entry_count} entries</p>
+          <p className="small muted">{list.length} players picked across {data.entry_count} entries{data.closed ? "" : ". Players appear here once their game has started."}</p>
           <ul className="board pool-list">
             {list.map((p) => (
               <li key={p.id} className={p.out ? "out" : ""}>

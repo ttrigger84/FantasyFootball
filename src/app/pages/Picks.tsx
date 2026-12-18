@@ -8,9 +8,9 @@ interface Player { id: string; name: string; pos: string; team: string | null; s
 interface Pick { slot: string; slot_index: number; player_id: string }
 interface Entry { id: string; name: string; managed_for?: string | null; picks: Pick[] }
 interface Game { id: string; week: number; game_type: string; kickoff: string; home: string; away: string; status: string }
-interface Team { abbr: string; name: string; seed: number | null; conference: string | null }
+interface Team { abbr: string; name: string; seed: number | null; conference: string | null; lock_at?: string | null }
 interface Screen {
-  server_now: string; lock_at: string | null; locked: boolean; my_name: string | null;
+  server_now: string; lock_at: string | null; locked: boolean; closed?: boolean; my_name: string | null;
   contest: { id: string; name: string; season: number; league_id: string; league_name: string; scoring_preset_id: string; max_entries_per_user: number };
   slots: Slot[]; teams: Team[]; games: Game[]; entries: Entry[]; pool: Player[]; picked_players: Player[];
 }
@@ -77,20 +77,33 @@ export default function Picks() {
   const inPool = useMemo(() => new Set((data?.pool ?? []).map((p) => p.id)), [data]);
 
   const now = useNow(offset);
-  const lockAt = data?.lock_at ? new Date(data.lock_at).getTime() : null;
-  const locked = !!data && (data.locked || (lockAt !== null && now >= lockAt));
-  // Reload once when the lock passes on this screen, so it shows what the server kept.
-  const reloadedAtLock = useRef(false);
+  // Each player locks when his team's first game in the contest kicks off.
+  const lockAt = data?.lock_at ? new Date(data.lock_at).getTime() : null; // the first lock
+  const started = !!data && (data.locked || (lockAt !== null && now >= lockAt));
+  const teamLock = useMemo(() => new Map((data?.teams ?? []).map((t) => [t.abbr, t.lock_at ? new Date(t.lock_at).getTime() : null])), [data]);
+  const isLocked = (playerId: string) => {
+    const team = players.get(playerId)?.team;
+    if (!team || !teamLock.has(team)) return started;
+    const t = teamLock.get(team);
+    return t != null && now >= t;
+  };
+  const upcoming = [...teamLock.values()].filter((t): t is number => t != null && t > now);
+  const nextLock = upcoming.length ? Math.min(...upcoming) : null;
+  const closed = !!data && (!!data.closed || (started && [...teamLock.values()].every((t) => t != null && now >= t)));
+  // Reload when a lock passes on this screen, so it shows what the server kept.
+  const lastNextLock = useRef<number | null>(null);
   useEffect(() => {
-    if (locked && data && !data.locked && !reloadedAtLock.current) { reloadedAtLock.current = true; void load(); }
-  }, [locked, data, load]);
+    if (lastNextLock.current !== null && nextLock !== lastNextLock.current) void load();
+    lastNextLock.current = nextLock;
+  }, [nextLock, load]);
 
   if (loadError) return <main><Link to="/">← My leagues</Link><p className="error">{loadError}</p></main>;
   if (!data) return <main><p className="muted">Loading…</p></main>;
 
   const totalSlots = data.slots.reduce((a, s) => a + s.count, 0);
   const filled = [...picks.values()].length;
-  const canAddEntry = !locked && own.length < data.contest.max_entries_per_user;
+  const canAddEntry = !closed && own.length < data.contest.max_entries_per_user;
+  const hasLocked = [...picks.values()].some(isLocked);
   const managedFor = entry?.managed_for ?? null;
   const preset = SCORING_PRESETS.find((p) => p.id === data.contest.scoring_preset_id)?.name ?? data.contest.scoring_preset_id;
 
@@ -164,7 +177,7 @@ export default function Picks() {
       <h1>{contestTitle(data.contest)}</h1>
       <ContestTabs contestId={data.contest.id} />
 
-      <LockBanner lockAt={lockAt} now={now} locked={locked} />
+      <LockBanner firstLock={lockAt} nextLock={nextLock} now={now} started={started} closed={closed} />
 
       {managedFor && (
         <p className="notice">
@@ -176,28 +189,31 @@ export default function Picks() {
           {own.map((e) => (
             <button key={e.id} className={e.id === entryId ? "tab active" : "tab"} onClick={() => setParams({ entry: e.id })}>{e.name}</button>
           ))}
-          {!entryId && !locked && <button className="tab active">New entry</button>}
+          {!entryId && !closed && <button className="tab active">New entry</button>}
           {canAddEntry && entryId && (
             <button className="tab add" onClick={() => { created.current = null; setParams({ entry: NEW }); }}>+ New entry</button>
           )}
         </nav>
       )}
 
-      {locked && !entryId ? (
-        <p className="card">{own.length ? "Choose one of your entries above." : "You didn't make an entry before the lock."}</p>
+      {closed && !entryId ? (
+        <p className="card">{own.length ? "Choose one of your entries above." : "You didn't make an entry before the games started."}</p>
       ) : (
         <section className="card stack">
           <label>
             Entry name
-            <input value={name} maxLength={60} disabled={locked} onChange={(e) => setName(e.target.value)} onBlur={saveName}
+            <input value={name} maxLength={60} disabled={closed} onChange={(e) => setName(e.target.value)} onBlur={saveName}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
           </label>
           <div className="row between small">
             <span className="muted">{filled} of {totalSlots} picked · {preset} scoring</span>
-            <span className="muted" aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "Saved ✓" : !entryId && !locked ? "Not saved yet" : ""}</span>
+            <span className="muted" aria-live="polite">{saving === "saving" ? "Saving…" : saving === "saved" ? "Saved ✓" : !entryId && !closed ? "Not saved yet" : ""}</span>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
-          {noPool && !locked && (
+          {started && !closed && (
+            <p className="small muted">Games are under way: players lock when their game kicks off. You can still change anyone whose game hasn't started.</p>
+          )}
+          {noPool && !started && (
             <p className="notice">The player list opens once the playoff field is set, right after the last regular-season games.</p>
           )}
 
@@ -206,21 +222,22 @@ export default function Picks() {
               const pid = picks.get(key(s.slot, i));
               const p = pid ? players.get(pid) : undefined;
               const label = s.count > 1 ? `${SLOT_NAME[s.slot]} ${i + 1}` : SLOT_NAME[s.slot];
+              const pickLocked = !!pid && isLocked(pid);
               return (
                 <li key={key(s.slot, i)} className={pid ? "slot filled" : "slot"}>
                   <span className="slot-label">{label}</span>
                   {pid ? (
                     <>
-                      <button className="slot-player" disabled={locked} onClick={() => setChoosing({ slot: s.slot, index: i })}>
+                      <button className={pickLocked ? "slot-player locked" : "slot-player"} disabled={pickLocked} onClick={() => setChoosing({ slot: s.slot, index: i })}>
                         <strong>{p?.name ?? pid}</strong>
-                        <span className="small muted">{p?.pos}{p?.team ? ` · ${p.team}` : ""}</span>
-                        {!inPool.has(pid) && <span className="small error">Not in the player pool any more. Pick someone else.</span>}
+                        <span className="small muted">{p?.pos}{p?.team ? ` · ${p.team}` : ""}{pickLocked ? " · 🔒 locked, game started" : ""}</span>
+                        {!pickLocked && !inPool.has(pid) && <span className="small error">Not in the player pool any more. Pick someone else.</span>}
                       </button>
-                      {!locked && <button className="remove" aria-label={`Remove ${p?.name ?? "player"}`} onClick={() => remove(s.slot, i)}>✕</button>}
+                      {!pickLocked && <button className="remove" aria-label={`Remove ${p?.name ?? "player"}`} onClick={() => remove(s.slot, i)}>✕</button>}
                     </>
                   ) : (
-                    <button className="slot-empty" disabled={locked || noPool} onClick={() => setChoosing({ slot: s.slot, index: i })}>
-                      {locked ? "Empty" : `+ Choose ${s.slot === "FLEX" ? "an RB, WR or TE" : s.slot === "DST" ? "a team defense" : `${s.slot === "RB" ? "an" : "a"} ${s.slot}`}`}
+                    <button className="slot-empty" disabled={closed || noPool} onClick={() => setChoosing({ slot: s.slot, index: i })}>
+                      {closed ? "Empty" : `+ Choose ${s.slot === "FLEX" ? "an RB, WR or TE" : s.slot === "DST" ? "a team defense" : `${s.slot === "RB" ? "an" : "a"} ${s.slot}`}`}
                     </button>
                   )}
                 </li>
@@ -228,7 +245,7 @@ export default function Picks() {
             }))}
           </ul>
 
-          {entryId && !locked && (
+          {entryId && !closed && !hasLocked && (
             <button className="link danger" onClick={deleteEntry}>Delete this entry</button>
           )}
         </section>
@@ -238,8 +255,9 @@ export default function Picks() {
         <PlayerChooser
           slot={data.slots.find((s) => s.slot === choosing.slot)!}
           index={choosing.index}
-          pool={data.pool}
-          teams={data.teams}
+          pool={data.pool.filter((p) => !isLocked(p.id))}
+          teams={data.teams.filter((t) => !(t.lock_at && now >= new Date(t.lock_at).getTime()))}
+          started={started}
           games={data.games}
           season={data.contest.season}
           current={picks.get(key(choosing.slot, choosing.index))}
@@ -271,23 +289,36 @@ function useNow(offset: number): number {
   return now;
 }
 
-function LockBanner({ lockAt, now, locked }: { lockAt: number | null; now: number; locked: boolean }) {
-  if (locked) return <p className="lock locked" role="status">🔒 Picks are locked. The games have started.</p>;
-  if (lockAt === null) return <p className="lock">Picks are open. The lock time appears once the Wild Card schedule is out.</p>;
-  const left = Math.max(0, lockAt - now);
-  const s = Math.floor(left / 1000);
+function countdown(ms: number): string {
+  const s = Math.floor(Math.max(0, ms) / 1000);
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  const countdown = d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${sec}s` : `${m}m ${String(sec).padStart(2, "0")}s`;
+  return d > 0 ? `${d}d ${h}h ${m}m` : h > 0 ? `${h}h ${m}m ${sec}s` : `${m}m ${String(sec).padStart(2, "0")}s`;
+}
+
+function LockBanner({ firstLock, nextLock, now, started, closed }: { firstLock: number | null; nextLock: number | null; now: number; started: boolean; closed: boolean }) {
+  if (closed) return <p className="lock locked" role="status">🔒 Every game has started. Lineups are final.</p>;
+  if (!started) {
+    if (firstLock === null) return <p className="lock">Picks are open. Lock times appear once the schedule is out.</p>;
+    return (
+      <p className={firstLock - now < 3600_000 ? "lock soon" : "lock"} role="timer">
+        First players lock in <strong>{countdown(firstLock - now)}</strong>
+        <span className="small">at the first kickoff, {new Date(firstLock).toLocaleString(undefined, dateFmt)}. Each player locks when their own game starts; until then you can change them.</span>
+      </p>
+    );
+  }
   return (
-    <p className={left < 3600_000 ? "lock soon" : "lock"} role="timer">
-      Picks lock in <strong>{countdown}</strong>
-      <span className="small">at the first kickoff, {new Date(lockAt).toLocaleString(undefined, dateFmt)}. You can change picks until then.</span>
+    <p className={nextLock !== null && nextLock - now < 3600_000 ? "lock soon" : "lock"} role="timer">
+      {nextLock !== null ? <>Next players lock in <strong>{countdown(nextLock - now)}</strong></> : <strong>Games under way</strong>}
+      <span className="small">
+        {nextLock !== null ? `At ${new Date(nextLock).toLocaleString(undefined, dateFmt)}. ` : ""}
+        Players whose games have started are locked. Everyone else can still be changed, and new entries can still be made.
+      </span>
     </p>
   );
 }
 
 function PlayerChooser(props: {
-  slot: Slot; index: number; pool: Player[]; teams: Team[]; games: Game[]; season: number;
+  slot: Slot; index: number; pool: Player[]; teams: Team[]; games: Game[]; season: number; started: boolean;
   current?: string; taken: Set<string>; onChoose: (p: Player) => void; onClose: () => void;
 }) {
   const { slot, pool, teams, games, current, taken, onChoose, onClose } = props;
@@ -342,7 +373,7 @@ function PlayerChooser(props: {
             {teams.map((t) => <option key={t.abbr} value={t.abbr}>{t.name}{t.seed ? ` (${t.conference} ${t.seed})` : ""}</option>)}
           </select>
         </div>
-        <div className="row between small muted"><span>{list.length} players</span><span>{props.season} season points</span></div>
+        <div className="row between small muted"><span>{list.length} players{props.started ? " still to play" : ""}</span><span>{props.season} season points</span></div>
       </header>
       <ul className="pool">
         {list.slice(0, limit).map((p) => {

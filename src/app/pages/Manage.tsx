@@ -5,8 +5,9 @@ import { appUrl, friendlyError, SCORING_PRESETS, SLOT_LABELS, SLOT_TYPES, supaba
 interface EntryRow { id: string; name: string; owner: string | null; managed: boolean; picked: number; paid: boolean; created_at: string }
 interface Screen {
   league: { id: string; name: string; invite_code: string };
-  contest: { id: string; season: number; scoring_preset_id: string; max_entries_per_user: number; lock_at: string | null; locked: boolean; frozen: boolean; slots: Partial<SlotCounts> };
+  contest: { id: string; season: number; scoring_preset_id: string; max_entries_per_user: number; lock_at: string | null; locked: boolean; closed?: boolean; frozen: boolean; slots: Partial<SlotCounts> };
   members: number;
+  member_list?: { user_id: string; name: string }[];
   entries: EntryRow[];
 }
 
@@ -82,6 +83,15 @@ export default function Manage() {
     navigate(`/contest/${contest.id}/picks?entry=${entryId}`);
   }
 
+  async function handOver(entry: EntryRow, userId: string) {
+    const to = data!.member_list?.find((m) => m.user_id === userId)?.name ?? "them";
+    if (!confirm(`Hand "${entry.name}" over to ${to}? It becomes their entry, picks and all, and you won't manage it any more.`)) return;
+    const { error } = await supabase.rpc("hand_over_entry", { p_entry: entry.id, p_user: userId });
+    if (error) return setError(friendlyError(error));
+    setNotice(`"${entry.name}" now belongs to ${to}.`);
+    void load();
+  }
+
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: data!.league.name, text: `Join ${data!.league.name} on Playoff Fantasy`, url: inviteLink });
@@ -115,7 +125,13 @@ export default function Manage() {
                       {e.owner && e.owner !== e.name ? `${e.owner} · ` : ""}{e.picked} of {totalSlots} picked
                       {e.managed && <span className="tag">Run by you</span>}
                     </span>
-                    {e.managed && !contest.locked && <Link className="small" to={`/contest/${contest.id}/picks?entry=${e.id}`}>Make picks</Link>}
+                    {e.managed && !contest.closed && <Link className="small" to={`/contest/${contest.id}/picks?entry=${e.id}`}>Make picks</Link>}
+                    {e.managed && (data.member_list?.length ?? 0) > 1 && (
+                      <select className="handover small" value="" onChange={(x) => x.target.value && handOver(e, x.target.value)} aria-label={`Hand ${e.name} over`}>
+                        <option value="">Hand over to a member…</option>
+                        {data.member_list!.map((m) => <option key={m.user_id} value={m.user_id}>{m.name}</option>)}
+                      </select>
+                    )}
                   </span>
                 </label>
                 <button className="link danger" onClick={() => remove(e)}>Remove</button>
@@ -126,12 +142,12 @@ export default function Manage() {
         <p className="small muted">Tick an entry once its owner has paid. Only you can see this.</p>
       </section>
 
-      {!contest.locked && (
+      {!contest.closed && (
         <form className="card stack" onSubmit={addManaged}>
           <h2>Add an entry for someone</h2>
           <p className="small muted">
             For someone without a Google account: you make their picks for them. Their name shows on the leaderboard;
-            the entry doesn't count against your own.
+            the entry doesn't count against your own. If they join the league later, hand it over to them from the list above.
           </p>
           <label>
             Their name

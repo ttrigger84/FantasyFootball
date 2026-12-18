@@ -80,10 +80,10 @@ export default function League() {
           <h2>{contestTitle(contest)}</h2>
           <p>
             {lockAt === undefined ? "…" : lockAt === null
-              ? "Picks open. The lock time appears once the Wild Card schedule is out."
+              ? "Picks open. Lock times appear once the schedule is out."
               : new Date(lockAt) > new Date()
-                ? <>Picks lock <strong>{new Date(lockAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</strong></>
-                : "Picks are locked."}
+                ? <>First players lock <strong>{new Date(lockAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</strong>. Each player locks when their own game starts.</>
+                : "Games are under way. Players lock as their games kick off."}
           </p>
           {myEntries.length > 0 && (
             <ul className="list plain">
@@ -98,7 +98,7 @@ export default function League() {
           {lockAt && new Date(lockAt) <= new Date() ? (
             <div className="row">
               <Link className="button primary wide" to={`/contest/${contest.id}`}>Leaderboard</Link>
-              <Link className="button wide" to={`/contest/${contest.id}/players`}>Players</Link>
+              <Link className="button wide" to={`/contest/${contest.id}/picks`}>My picks</Link>
             </div>
           ) : (
             <div className="row">

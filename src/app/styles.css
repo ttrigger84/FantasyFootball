@@ -355,3 +355,5 @@ label.seed select { padding: 6px 4px; font-size: 0.8rem; width: 100%; min-width:
 .stat-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .stat-grid label { flex-direction: row; font-weight: 400; }
 @media (min-width: 560px) { .stat-grid { grid-template-columns: 1fr 1fr; column-gap: 18px; } }
+.slot-player.locked { opacity: 1; border-style: solid; background: var(--surface); }
+select.handover { margin-top: 4px; padding: 4px 6px; font-size: 0.8rem; flex: 0 0 auto; max-width: 100%; }
