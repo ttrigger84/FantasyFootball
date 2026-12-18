@@ -44,6 +44,7 @@ export function friendlyError(e: { message?: string } | null | undefined): strin
     [/entry not found/i, () => "That entry doesn't exist any more. The commissioner may have removed it. Reload the page."],
     [/contest not found/i, () => "This contest doesn't exist, or you're not in its league."],
     [/site admin only/i, () => "Only the site admin can do that."],
+    [/only the league's commissioner/i, () => "Only the league's commissioner can add or remove co-commissioners."],
     [/commissioner only/i, () => "Only the league's commissioner can do that."],
     [/name the person/i, () => "Type the name of the person this entry is for."],
     [/frozen once an entry exists/i, () => "Scoring and roster slots can't change once someone has entered. You can still rename the league or allow more entries per person."],

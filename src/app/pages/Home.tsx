@@ -13,6 +13,7 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [roles, setRoles] = useState<Map<string, string>>(new Map());
 
   useEffect(() => {
     // Finish an invite that was interrupted by signing in.
@@ -24,6 +25,7 @@ export default function Home() {
     supabase.from("leagues").select("id, name, commissioner_id").order("created_at", { ascending: false })
       .then(({ data, error }) => (error ? setError(friendlyError(error)) : setLeagues(data)));
     supabase.rpc("is_site_admin").then(({ data }) => setIsAdmin(data === true));
+    supabase.rpc("my_league_roles").then(({ data }) => setRoles(new Map(((data ?? []) as { league_id: string; role: string }[]).map((r) => [r.league_id, r.role]))));
     supabase.from("profiles").select("display_name").eq("id", session.user.id).single()
       .then(({ data }) => {
         setName(data?.display_name ?? "");
@@ -72,7 +74,7 @@ export default function Home() {
           {leagues.map((l) => (
             <li key={l.id}>
               <Link to={`/league/${l.id}`}>{l.name}</Link>
-              {l.commissioner_id === session.user.id && <span className="tag">Commissioner</span>}
+              {roles.get(l.id) === "commissioner" ? <span className="tag">Commissioner</span> : roles.get(l.id) === "co_commissioner" ? <span className="tag">Co-commissioner</span> : null}
             </li>
           ))}
         </ul>

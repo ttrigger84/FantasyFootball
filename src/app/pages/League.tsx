@@ -8,7 +8,7 @@ interface Contest {
   contest_slots: { slot: string; slot_count: number }[];
 }
 interface League { id: string; name: string; commissioner_id: string; invite_code: string; contests: Contest[] }
-interface Member { user_id: string; display_name: string }
+interface Member { user_id: string; display_name: string; role: string }
 
 export default function League() {
   const { id = "" } = useParams();
@@ -38,18 +38,20 @@ export default function League() {
           .eq("contest_id", contest.id).eq("user_id", session.user.id).is("managed_for", null).order("created_at");
         setMyEntries((mine ?? []).map((e) => ({ id: e.id as string, name: e.name as string, picked: (e.picks as { count: number }[])[0]?.count ?? 0 })));
       }
-      const { data: m } = await supabase.from("league_members").select("user_id").eq("league_id", id);
+      const { data: m } = await supabase.from("league_members").select("user_id, role").eq("league_id", id);
       const ids = (m ?? []).map((x) => x.user_id as string);
+      const roles = new Map((m ?? []).map((x) => [x.user_id as string, x.role as string]));
       const { data: p } = ids.length ? await supabase.from("profiles").select("id, display_name").in("id", ids) : { data: [] };
       const names = new Map((p ?? []).map((x) => [x.id as string, x.display_name as string]));
-      setMembers(ids.map((uid) => ({ user_id: uid, display_name: names.get(uid) ?? "" })));
+      setMembers(ids.map((uid) => ({ user_id: uid, display_name: names.get(uid) ?? "", role: roles.get(uid) ?? "member" })));
     })();
   }, [id, session.user.id]);
 
   if (error) return <main><Link to="/">← My leagues</Link><p className="error">{error}</p></main>;
   if (!league) return <main><p className="muted">Loading…</p></main>;
 
-  const isCommissioner = league.commissioner_id === session.user.id;
+  const isCommissioner = league.commissioner_id === session.user.id
+    || members.some((m) => m.user_id === session.user.id && m.role === "co_commissioner");
   const contest = league.contests[0];
   const inviteLink = appUrl(`join/${league.invite_code}`);
   const preset = SCORING_PRESETS.find((p) => p.id === contest?.scoring_preset_id);
@@ -136,6 +138,7 @@ export default function League() {
             <li key={m.user_id}>
               {m.display_name || "Unnamed player"}
               {m.user_id === league.commissioner_id && <span className="tag">Commissioner</span>}
+              {m.user_id !== league.commissioner_id && m.role === "co_commissioner" && <span className="tag">Co-commissioner</span>}
             </li>
           ))}
         </ul>

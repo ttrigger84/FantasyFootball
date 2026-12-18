@@ -84,6 +84,7 @@ The function refuses any call without the token or a signed-in site admin. To ch
 ## Screens for the commissioner and the site admin
 
 - **Manage league** (`/league/<id>/manage`, commissioner only): every entry with its owner and how many players it has picked (not which, until the lock), a paid checkbox, remove entry, the invite link, and settings. The commissioner can also add an entry for someone without a Google account (`create_managed_entry`): it belongs to the commissioner, who makes its picks under the usual rules, and shows the person's name (`entries.managed_for`) as its owner. It doesn't count against the commissioner's own entry limit; the limit applies to each named person. If the person later joins the league, the commissioner hands the entry over (`hand_over_entry`) and it becomes theirs, picks included. Scoring and roster slots freeze once the first entry exists; the entries-per-person limit can still go up.
+- **Co-commissioners:** the commissioner can make any member a co-commissioner on Manage league (`set_co_commissioner`, `league_members.role`). A co-commissioner can do everything on that page; only the commissioner adds or removes co-commissioners or deletes the league, and nobody can remove the commissioner from the league. `is_commissioner()` is true for both.
 - **Site admin** (`/admin`, linked from the home page for the site admin): feed status and "run now" buttons, the playoff field (fills itself from ESPN, editable), and stat corrections by game and player.
 
 ## Dress rehearsal (build step 7)

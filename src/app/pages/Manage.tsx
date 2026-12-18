@@ -7,7 +7,8 @@ interface Screen {
   league: { id: string; name: string; invite_code: string };
   contest: { id: string; season: number; scoring_preset_id: string; max_entries_per_user: number; lock_at: string | null; locked: boolean; closed?: boolean; frozen: boolean; slots: Partial<SlotCounts> };
   members: number;
-  member_list?: { user_id: string; name: string }[];
+  member_list?: { user_id: string; name: string; role: string }[];
+  is_head?: boolean;
   entries: EntryRow[];
 }
 
@@ -92,6 +93,15 @@ export default function Manage() {
     void load();
   }
 
+  async function setCo(userId: string, on: boolean) {
+    const who = data!.member_list?.find((m) => m.user_id === userId)?.name ?? "them";
+    setData((d) => d && { ...d, member_list: d.member_list?.map((m) => (m.user_id === userId ? { ...m, role: on ? "co_commissioner" : "member" } : m)) });
+    const { error } = await supabase.rpc("set_co_commissioner", { p_league: id, p_user: userId, p_on: on });
+    if (error) { setError(friendlyError(error)); return void load(); }
+    setNotice(on ? `${who} is now a co-commissioner.` : `${who} is no longer a co-commissioner.`);
+    void load();
+  }
+
   async function share() {
     try {
       if (navigator.share) await navigator.share({ title: data!.league.name, text: `Join ${data!.league.name} on Playoff Fantasy`, url: inviteLink });
@@ -160,6 +170,36 @@ export default function Manage() {
           <button className="primary">Add entry and make picks</button>
         </form>
       )}
+
+      <section className="card stack">
+        <h2>Co-commissioners</h2>
+        <p className="small muted">
+          Co-commissioners can do everything here: paid, removing entries, settings, and entries for people without an account.
+          {data.is_head ? " Only you can add or remove co-commissioners, or delete the league." : " Only the league's commissioner can add or remove co-commissioners."}
+        </p>
+        {data.is_head ? (
+          (data.member_list ?? []).filter((m) => m.role !== "commissioner").length === 0
+            ? <p className="muted small">Nobody else has joined yet. Share the invite link first.</p>
+            : (
+              <ul className="list plain">
+                {(data.member_list ?? []).filter((m) => m.role !== "commissioner").map((m) => (
+                  <li key={m.user_id}>
+                    <label className="choice paid">
+                      <input type="checkbox" checked={m.role === "co_commissioner"} onChange={(x) => setCo(m.user_id, x.target.checked)} aria-label={`${m.name} co-commissioner`} />
+                      <span>{m.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )
+        ) : (
+          <ul className="list plain">
+            {(data.member_list ?? []).filter((m) => m.role !== "member").map((m) => (
+              <li key={m.user_id}>{m.name}<span className="tag">{m.role === "commissioner" ? "Commissioner" : "Co-commissioner"}</span></li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="card stack">
         <h2>Invite link</h2>

@@ -740,6 +740,55 @@ d("database", () => {
     });
   });
 
+  describe("co-commissioners", () => {
+    it("the commissioner makes a member a co-commissioner, who can run the league but not change who runs it", async () => {
+      const SEASON = 2103;
+      await makeSeason(SEASON, "now() + interval '2 days'");
+      const { league, contest, code } = await createLeague(alice, SEASON);
+      await join(bob, code);
+      await join(carol, code);
+      await join(taylor, code);
+      const carolEntry = await newEntry(carol, contest, "Carol's");
+      await pick(carol, carolEntry, "QB", 0, "BUF_QB1");
+      const q1 = (uid: string, sql: string, params: unknown[] = []) => asUser(uid, (q) => q(sql, params));
+
+      await expect(q1(bob, "select set_co_commissioner($1, $2, true)", [league, bob])).rejects.toThrow(/only the league's commissioner/);
+      await expect(q1(bob, "select commissioner_screen($1)", [league])).rejects.toThrow(/commissioner only/);
+      await q1(alice, "select set_co_commissioner($1, $2, true)", [league, bob]);
+      await expect(q1(alice, "select set_co_commissioner($1, $2, true)", [league, randomUUID()])).rejects.toThrow(/not a member/);
+
+      // Bob now runs the league: screen, settings, paid, managed entries; sees entry names, not rosters.
+      const cs = (await q1(bob, "select commissioner_screen($1) r", [league])).rows[0].r;
+      expect(cs.is_head).toBe(false);
+      expect(cs.member_list.find((m: { user_id: string }) => m.user_id === alice).role).toBe("commissioner");
+      expect(cs.member_list.find((m: { user_id: string }) => m.user_id === bob).role).toBe("co_commissioner");
+      await q1(bob, "select save_league_settings($1, 'Run by Bob', 'fanduel', '{}', 2)", [league]);
+      expect((await db("select name from leagues where id = $1", [league])).rows[0].name).toBe("Run by Bob");
+      await q1(bob, "select set_entry_paid($1, true)", [carolEntry]);
+      const managed = (await q1(bob, "select create_managed_entry($1, 'Uncle Ray') id", [contest])).rows[0].id;
+      expect((await db("select user_id from entries where id = $1", [managed])).rows[0].user_id).toBe(bob);
+      expect((await q1(bob, "select name from entries where id = $1", [carolEntry])).rowCount).toBe(1);
+      expect((await q1(bob, "select * from picks where entry_id = $1", [carolEntry])).rowCount).toBe(0);
+      expect((await q1(bob, "select contest_header($1) h", [contest])).rows[0].h.is_commissioner).toBe(true);
+
+      // Limits: nobody removes the head; only the head removes a co-commissioner; only the head deletes the league.
+      await q1(alice, "select set_co_commissioner($1, $2, true)", [league, taylor]);
+      expect((await q1(bob, "delete from league_members where league_id = $1 and user_id = $2", [league, alice])).rowCount).toBe(0);
+      expect((await q1(alice, "delete from league_members where league_id = $1 and user_id = $2", [league, alice])).rowCount).toBe(0);
+      expect((await q1(bob, "delete from league_members where league_id = $1 and user_id = $2", [league, taylor])).rowCount).toBe(0);
+      expect((await q1(bob, "delete from leagues where id = $1", [league])).rowCount).toBe(0);
+      expect((await q1(carol, "delete from league_members where league_id = $1 and user_id = $2", [league, bob])).rowCount).toBe(0);
+      expect((await q1(bob, "delete from league_members where league_id = $1 and user_id = $2", [league, carol])).rowCount).toBe(1); // a member: yes
+      await expect(q1(taylor, "select set_co_commissioner($1, $2, false)", [league, bob])).rejects.toThrow(/only the league's commissioner/);
+
+      // Back to a member: no more access.
+      await q1(alice, "select set_co_commissioner($1, $2, false)", [league, bob]);
+      await expect(q1(bob, "select commissioner_screen($1)", [league])).rejects.toThrow(/commissioner only/);
+      expect((await q1(bob, "select league_id, role from my_league_roles() where league_id = $1", [league])).rows[0].role).toBe("member");
+      expect((await q1(alice, "select role from my_league_roles() where league_id = $1", [league])).rows[0].role).toBe("commissioner");
+    });
+  });
+
   describe("scale", () => {
     it("leaderboard for 500 entries", async () => {
       const SEASON = 2092;
