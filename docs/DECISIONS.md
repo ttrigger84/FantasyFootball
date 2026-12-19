@@ -25,3 +25,4 @@ Answers Taylor has given to open questions in `SPEC.md`, and choices made during
 | 2026-12-18 | **Player-by-player locking** (replaces the single lock at the first kickoff in SPEC section 4): each player locks at their team's first game in the contest; unlocked players can still be swapped; new entries can be made until the last team locks, with unlocked players only; other people's lineups show locked players, the rest stay hidden until their game starts. Owners can't delete an entry once any player in it is locked. |
 | 2026-12-18 | A commissioner can hand a managed entry over to the league member it was for. |
 | 2026-12-18 | Co-commissioners: same powers as the commissioner, except adding/removing co-commissioners and deleting the league; the commissioner can't be removed. |
+| 2026-12-19 | Salary-cap (daily fantasy) contests and the pricing formula wait until after the playoffs launch. |
